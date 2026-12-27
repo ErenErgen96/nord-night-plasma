@@ -1,0 +1,3 @@
+*.tar.gz
+*.tar.bin
+__pycache__/

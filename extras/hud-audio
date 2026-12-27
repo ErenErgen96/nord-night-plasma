@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""hud-audio: tiny local audio-analysis service for Nord Night and Synthwave Dock.
+
+Listens to what your speakers play (the default PulseAudio/PipeWire monitor source, via `parec`)
+and serves the numbers at http://127.0.0.1:8899/audio as JSON:
+
+    {"level": 0..1, "bass": 0..1, "bands": [7 values 0..1], "beat": <counter that goes up on each beat>}
+
+It only listens on 127.0.0.1 and sends nothing anywhere. numpy is optional: with it you get the
+7 equalizer bands, without it only level, bass and beat.
+
+Usage: hud-audio [--port 8899]
+"""
+import array
+import json
+import math
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+try:
+    import numpy as np
+except ImportError:  # optional
+    np = None
+
+RATE = 22050
+BLOCK = 1024                  # samples per analysis block (~46 ms)
+BANDS = [(20, 60), (60, 150), (150, 400), (400, 1000), (1000, 2500), (2500, 6000), (6000, 11000)]
+
+state = {"level": 0.0, "bass": 0.0, "bands": [0.0] * len(BANDS), "beat": 0}
+lock = threading.Lock()
+
+
+def analyse(stream):
+    peak = [1e-6] * len(BANDS)
+    level_peak = 1e-6
+    bass_avg = 0.0
+    last_beat = 0.0
+    lp = 0.0                                   # one-pole low-pass for bass without numpy
+    a = 1 - math.exp(-2 * math.pi * 150 / RATE)
+    nbytes = BLOCK * 2
+    clock = 0.0                                # audio time in seconds
+    while True:
+        raw = stream.read(nbytes)
+        if not raw or len(raw) < nbytes:
+            return
+        if np is not None:
+            x = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768.0
+            rms = float(np.sqrt(np.mean(x * x)))
+            spec = np.abs(np.fft.rfft(x * np.hanning(len(x))))
+            freqs = np.fft.rfftfreq(len(x), 1.0 / RATE)
+            vals = []
+            for i, (lo, hi) in enumerate(BANDS):
+                m = (freqs >= lo) & (freqs < hi)
+                v = float(spec[m].mean()) if m.any() else 0.0
+                peak[i] = max(v, peak[i] * 0.995)
+                vals.append(min(1.0, v / max(peak[i], 2.0)))
+            bass = (vals[0] + vals[1]) / 2
+        else:
+            x = array.array("h")
+            x.frombytes(raw)
+            if sys.byteorder == "big":
+                x.byteswap()
+            s = 0.0
+            sb = 0.0
+            for v in x:
+                f = v / 32768.0
+                s += f * f
+                lp += a * (f - lp)
+                sb += lp * lp
+            rms = math.sqrt(s / len(x))
+            b = math.sqrt(sb / len(x))
+            peak[0] = max(b, peak[0] * 0.995)
+            bass = min(1.0, b / max(peak[0], 0.01))
+            vals = [bass] + [0.0] * (len(BANDS) - 1)
+        level_peak = max(rms, level_peak * 0.998)
+        level = min(1.0, rms / level_peak) if rms > 0.002 else 0.0
+        if level == 0.0:
+            bass = 0.0
+        clock += BLOCK / RATE
+        now = clock
+        beat_up = bass > 0.35 and bass > bass_avg * 1.35 and now - last_beat > 0.28
+        bass_avg += (bass - bass_avg) * 0.08
+        with lock:
+            state["level"] = round(level, 3)
+            state["bass"] = round(bass, 3)
+            state["bands"] = [round(v, 3) for v in vals]
+            if beat_up:
+                state["beat"] += 1
+                last_beat = now
+
+
+def capture():
+    cmd = ["parec", "-d", "@DEFAULT_MONITOR@", "--format=s16le", f"--rate={RATE}", "--channels=1",
+           "--latency-msec=30", "--raw"]
+    while True:
+        try:
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        except FileNotFoundError:
+            print("hud-audio: parec not found (Arch: libpulse, Debian/Ubuntu: pulseaudio-utils)", file=sys.stderr)
+            return
+        analyse(p.stdout)
+        p.kill()
+        time.sleep(2)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.split("?")[0] != "/audio":
+            self.send_error(404)
+            return
+        with lock:
+            body = json.dumps(state).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    port = 8899
+    if "--port" in sys.argv:
+        port = int(sys.argv[sys.argv.index("--port") + 1])
+    threading.Thread(target=capture, daemon=True).start()
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

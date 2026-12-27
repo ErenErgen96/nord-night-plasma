@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Nord Night contributors"
+            }
+        ],
+        "Description": "Snowy mountains, a lake, a watchman's cabin, auroras and a system sign board; follows the seasons, the time of day, the weather and your music",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.nordnight.wallpaper",
+        "License": "MIT",
+        "Name": "Nord Night",
+        "Version": "8.0",
+        "Description[tr]": "Karlı dağlar, göl, gece bekçisinin kulübesi, kuzey ışıkları ve sistem tabelası; mevsimlere, saate, havaya ve müziğe tepki verir",
+        "Name[tr]": "Nord Gece",
+        "Website": "https://github.com/ErenErgen96/nord-night-plasma"
+    },
+    "KPackageStructure": "Plasma/Wallpaper",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

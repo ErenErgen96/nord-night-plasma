@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="launchers" type="StringList">
+      <default>@LAUNCHERS@</default>
+    </entry>
+    <entry name="dockTheme" type="String"><default>synthwave</default></entry>
+    <entry name="showMascot" type="Bool"><default>true</default></entry>
+    <entry name="showNowPlaying" type="Bool"><default>true</default></entry>
+    <entry name="showEqualizer" type="Bool"><default>true</default></entry>
+    <entry name="showApps" type="Bool"><default>true</default></entry>
+    <entry name="showVpn" type="Bool"><default>true</default></entry>
+    <entry name="showClock" type="Bool"><default>true</default></entry>
+    <entry name="showDesktopButton" type="Bool"><default>true</default></entry>
+    <entry name="showSystem" type="Bool"><default>true</default></entry>
+    <entry name="showControl" type="Bool"><default>true</default></entry>
+    <entry name="netInDock" type="Bool"><default>false</default></entry>
+    <entry name="showShot" type="Bool"><default>true</default></entry>
+    <entry name="discoBall" type="Bool"><default>true</default></entry>
+    <entry name="showClipboard" type="Bool"><default>true</default></entry>
+    <entry name="showUpdates" type="Bool"><default>true</default></entry>
+    <entry name="updateBadge" type="Bool"><default>true</default></entry>
+    <entry name="updateInterval" type="Int"><default>60</default></entry>
+    <entry name="showBell" type="Bool"><default>true</default></entry>
+    <entry name="notifLastSeen" type="String"><default>0</default></entry>
+    <entry name="ownMenu" type="Bool"><default>true</default></entry>
+    <entry name="menuUsage" type="StringList"><default></default></entry>
+    <entry name="onlyCurrentScreen" type="Bool"><default>true</default></entry>
+    <entry name="onlyCurrentDesktop" type="Bool"><default>true</default></entry>
+    <entry name="islandOpacity" type="Int"><default>78</default></entry>
+    <entry name="dropMoves" type="Bool"><default>true</default></entry>
+    <entry name="dropRatio" type="Double"><default>1.8</default></entry>
+    <entry name="dropMinBass" type="Int"><default>45</default></entry>
+    <entry name="dropCooldown" type="Int"><default>25</default></entry>
+    <entry name="audioUrl" type="String"><default>http://127.0.0.1:8899/audio</default></entry>
+    <entry name="vpnCommand" type="String">
+      <default>sh -c 'nmcli -t -f TYPE connection show --active 2&gt;/dev/null | grep -qiE "^(vpn|wireguard)$" &amp;&amp; { echo on; exit 0; }; ip -o link show up 2&gt;/dev/null | grep -qE "^[0-9]+: (tun|tap|wg|ppp|proton|nordlynx|nordtun|mullvad)" &amp;&amp; echo on || echo off'</default>
+    </entry>
+    <entry name="vpnInterval" type="Int"><default>10</default></entry>
+    <entry name="tailscaleVpn" type="Bool"><default>true</default></entry>
+    <entry name="vpnFavorite" type="String"><default></default></entry>
+    <entry name="vpnMullvadVerify" type="Bool"><default>false</default></entry>
+    <entry name="vpnLanAccess" type="Bool"><default>true</default></entry>
+  </group>
+</kcfg>

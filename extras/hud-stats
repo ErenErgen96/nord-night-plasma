@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# hud-stats: prints system numbers as one line of JSON for the Nord Night sign board.
+# hud-stats: Nord Gece tabelası için sistem sayılarını tek satır JSON olarak yazar.
+#
+#   hud-stats        {"cpu":{"toplam":..,"bos":..},"cpu_sicaklik":..,"gpu":{..},"bellek":{..},"ag":{..},"vpn":{"durum":..}}
+#   hud-stats vpn    {"ok":true|false|null,"sehir":".."}
+#
+# Optional config / isteğe bağlı ayar: ~/.config/hud-stats.conf
+#   MULLVAD_CHECK=1   "hud-stats vpn" asks am.i.mullvad.net whether traffic really leaves through Mullvad
+#                     (one HTTPS request a minute while the VPN is on). Off by default.
+set -u
+CONF="${XDG_CONFIG_HOME:-$HOME/.config}/hud-stats.conf"
+MULLVAD_CHECK=0
+[ -r "$CONF" ] && . "$CONF"
+have() { command -v "$1" >/dev/null 2>&1; }
+
+vpn_on() {
+    if have nmcli && nmcli -t -f TYPE connection show --active 2>/dev/null | grep -qiE '^(vpn|wireguard)$'; then return 0; fi
+    if ip -o link show up 2>/dev/null | grep -qE '^[0-9]+: (tun|tap|wg|ppp|proton|nordlynx|nordtun|mullvad)'; then return 0; fi
+    if have tailscale && have jq; then
+        [ "$(tailscale status --json --peers=false 2>/dev/null | jq -r '.ExitNodeStatus.Online // empty' 2>/dev/null)" = "true" ] && return 0
+    fi
+    return 1
+}
+
+if [ "${1:-}" = "vpn" ]; then
+    if ! vpn_on; then echo '{"ok":null,"sehir":""}'; exit 0; fi
+    if [ "$MULLVAD_CHECK" = 1 ] && have curl; then
+        body="$(curl -s -m 6 https://am.i.mullvad.net/json 2>/dev/null)"
+        if [ -z "$body" ]; then echo '{"hata":"no answer"}'; exit 0; fi
+        if have jq; then
+            printf '%s' "$body" | jq -c '{ok: (.mullvad_exit_ip == true), sehir: (.city // "")}'
+        else
+            case "$body" in *'"mullvad_exit_ip":true'*) echo '{"ok":true,"sehir":""}' ;; *) echo '{"ok":false,"sehir":""}' ;; esac
+        fi
+        exit 0
+    fi
+    echo '{"ok":true,"sehir":""}'
+    exit 0
+fi
+
+# CPU: total and idle jiffies (the sign board turns two readings into a percentage)
+read -r _ u n s i w q sq st _ < /proc/stat
+cpu="{\"toplam\":$((u+n+s+i+w+q+sq+st)),\"bos\":$((i+w))}"
+
+# CPU temperature (°C)
+temp=""
+for h in /sys/class/hwmon/hwmon*; do
+    case "$(cat "$h/name" 2>/dev/null)" in coretemp|k10temp|zenpower|cpu_thermal)
+        [ -r "$h/temp1_input" ] && temp=$(( $(cat "$h/temp1_input") / 1000 )) && break ;;
+    esac
+done
+[ -z "$temp" ] && [ -r /sys/class/thermal/thermal_zone0/temp ] && temp=$(( $(cat /sys/class/thermal/thermal_zone0/temp) / 1000 ))
+
+# GPU: NVIDIA (nvidia-smi) or AMD (sysfs). VRAM in MiB.
+gpu=""
+if have nvidia-smi; then
+    IFS=', ' read -r gu gt mu mt < <(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+    [ -n "${mt:-}" ] && gpu="{\"kullanim\":$gu,\"sicaklik\":$gt,\"vram_kul\":$mu,\"vram_top\":$mt}"
+fi
+if [ -z "$gpu" ]; then
+    for d in /sys/class/drm/card*/device; do
+        [ -r "$d/gpu_busy_percent" ] && [ -r "$d/mem_info_vram_total" ] || continue
+        gu=$(cat "$d/gpu_busy_percent"); mu=$(( $(cat "$d/mem_info_vram_used") / 1048576 )); mt=$(( $(cat "$d/mem_info_vram_total") / 1048576 ))
+        gt=0; for t in "$d"/hwmon/hwmon*/temp1_input; do [ -r "$t" ] && gt=$(( $(cat "$t") / 1000 )); break; done
+        gpu="{\"kullanim\":$gu,\"sicaklik\":$gt,\"vram_kul\":$mu,\"vram_top\":$mt}"; break
+    done
+fi
+
+# Memory in bytes
+mt=$(awk '/^MemTotal:/{print $2}' /proc/meminfo); ma=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+mem="{\"kullanilan\":$(( (mt-ma)*1024 )),\"toplam\":$(( mt*1024 ))}"
+
+# Network: interface of the default route, byte counters
+ag=""
+ifc="$(ip route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1); exit}}')"
+if [ -n "$ifc" ] && [ -r "/sys/class/net/$ifc/statistics/rx_bytes" ]; then
+    ag="{\"arayuz\":\"$ifc\",\"rx\":$(cat /sys/class/net/$ifc/statistics/rx_bytes),\"tx\":$(cat /sys/class/net/$ifc/statistics/tx_bytes)}"
+fi
+
+if vpn_on; then vpn='{"durum":"bagli"}'; else vpn='{"durum":"yok"}'; fi
+
+out="{\"cpu\":$cpu"
+[ -n "$temp" ] && out="$out,\"cpu_sicaklik\":$temp"
+[ -n "$gpu" ] && out="$out,\"gpu\":$gpu"
+out="$out,\"bellek\":$mem"
+[ -n "$ag" ] && out="$out,\"ag\":$ag"
+echo "$out,\"vpn\":$vpn}"

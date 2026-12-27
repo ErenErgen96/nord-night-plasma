@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="hiz" type="Double"><default>1.0</default></entry>
+    <entry name="parlaklik" type="Double"><default>1.0</default></entry>
+    <entry name="muzik" type="Bool"><default>true</default></entry>
+    <entry name="hava" type="Bool"><default>true</default></entry>
+    <entry name="ayGoster" type="Bool"><default>true</default></entry>
+    <entry name="sessizHareket" type="Int"><default>1</default></entry>
+    <entry name="kulubeHayati" type="Bool"><default>true</default></entry>
+    <entry name="cikisSikligi" type="Int"><default>1</default></entry>
+    <entry name="enlem" type="String"><default></default></entry>
+    <entry name="boylam" type="String"><default></default></entry>
+    <entry name="konum" type="String"><default></default></entry>
+    <entry name="audioUrl" type="String"><default>http://127.0.0.1:8899/audio</default></entry>
+    <entry name="sozler" type="Bool"><default>true</default></entry>
+    <entry name="tabela" type="Bool"><default>true</default></entry>
+    <entry name="sozKaydirma" type="Int"><default>0</default></entry>
+    <entry name="oynatici" type="String"><default>spotify</default></entry>
+    <entry name="sozSunucu" type="String"><default>https://lrclib.net</default></entry>
+    <entry name="auroraTam" type="Bool"><default>true</default></entry>
+    <entry name="denemeSaat" type="Int"><default>0</default></entry>
+    <entry name="denemeAdam" type="Int"><default>0</default></entry>
+    <entry name="denemeHayvan" type="Int"><default>0</default></entry>
+    <entry name="denemeKus" type="Int"><default>0</default></entry>
+    <entry name="denemeSahne" type="Int"><default>0</default></entry>
+    <entry name="denemeTetik" type="String"><default></default></entry>
+    <entry name="onbellek" type="Bool"><default>true</default></entry>
+    <entry name="ayBalon" type="Bool"><default>true</default></entry>
+    <entry name="mevsim" type="Int"><default>0</default></entry>
+    <entry name="dil" type="Int"><default>0</default></entry>
+  </group>
+</kcfg>

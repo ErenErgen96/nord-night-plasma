@@ -1,0 +1,12 @@
+[Unit]
+Description=hud-audio: local audio analysis for Nord Night and Synthwave Dock (127.0.0.1:8899)
+PartOf=graphical-session.target
+After=graphical-session.target pipewire-pulse.service
+
+[Service]
+ExecStart=%h/.local/bin/hud-audio
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
