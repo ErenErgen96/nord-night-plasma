@@ -1,6 +1,7 @@
 import QtQuick
 import org.kde.plasma.plasmoid
 import "Themes.js" as Themes
+import "Dil.js" as Dil
 
 // Dock'un renkleri (v16: temalı). Her dosya kendi SynthColors'ını kurar; hepsi aynı ayarı
 // (dockTheme) okuduğu için tema tek tıkla her yerde birden değişir.
@@ -18,7 +19,16 @@ QtObject {
         }
     }
     readonly property var t: Themes.get(name)
-    readonly property string label: Themes.LABELS[name]
+    // v23: tema adı dile göre (Cam -> Glass)
+    readonly property bool ing: {
+        try {
+            return Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0);
+        } catch (e) {
+            return Dil.ingMi(0);
+        }
+    }
+    function dl(tr, en) { return ing ? en : tr; }
+    readonly property string label: Themes.labelOf(name, ing)
 
     readonly property bool neon: t.neon
     readonly property bool motion: t.motion

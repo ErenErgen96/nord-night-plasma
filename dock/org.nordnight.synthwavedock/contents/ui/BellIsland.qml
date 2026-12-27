@@ -1,11 +1,15 @@
 import QtQuick
 import QtQuick.Shapes
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Bildirim zili: neon zil, okunmamış sayısı için pembe rozet.
 // Yeni bildirim gelince bir kez sallanır; boşta hiç animasyon yok.
 Island {
     id: bell
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property int unread: 0
     property int total: 0
@@ -22,8 +26,10 @@ Island {
 
     PlasmaCore.ToolTipArea {
         anchors.fill: parent
-        mainText: "Bildirimler"
-        subText: bell.unread > 0 ? bell.unread + " yeni bildirim" : bell.total > 0 ? bell.total + " bildirim, yeni yok" : "Bildirim yok"
+        mainText: dl("Bildirimler", "Notifications")
+        subText: bell.unread > 0 ? dl(bell.unread + " yeni bildirim", bell.unread + (bell.unread === 1 ? " new notification" : " new notifications"))
+            : bell.total > 0 ? dl(bell.total + " bildirim, yeni yok", bell.total + (bell.total === 1 ? " notification, none new" : " notifications, none new"))
+            : dl("Bildirim yok", "No notifications")
         MouseArea {
             id: mouse
             anchors.fill: parent

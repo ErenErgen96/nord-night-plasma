@@ -5,6 +5,12 @@
 LOC="${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}"
 LOC="${LOC%%.*}"; LOC="${LOC%%@*}"
 SHORT="${LOC%%_*}"
+# v23: dock'ta dil seçildiyse (DOCK_DIL=en|tr) adları o dilde ver. Sistemin dili zaten
+# uyuyorsa (ya da başka bir dilse ve en seçildiyse) dokunma; Almanca sistem Almanca kalır.
+case "${DOCK_DIL:-}" in
+    tr) [ "$SHORT" = tr ] || { LOC=tr_TR; SHORT=tr; } ;;
+    en) [ "$SHORT" = tr ] && { LOC=en_US; SHORT=en; } ;;
+esac
 
 dirs="${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 dirs="$dirs:$HOME/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share"

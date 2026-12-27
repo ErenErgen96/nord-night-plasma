@@ -9,6 +9,12 @@
 #   dogrula                  trafik gerçekten Mullvad'dan mı çıkıyor? (am.i.mullvad.net/json, tek istek)
 #                            çıktı: JSON gövdesi ya da TX|net|açıklama
 # Hata satırları "TX|neden|açıklama" biçimindedir, QML tarafı okur.
+
+# v23: dil. QML DOCK_DIL=en|tr verir; yoksa sistemin diline bakar.
+# (LC_ALL=C aşağıda tailscale çıktısı için kuruluyor; dil ondan önce okunur.)
+case "${DOCK_DIL:-}" in en|tr) ;; *) case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in tr*) DOCK_DIL=tr ;; *) DOCK_DIL=en ;; esac ;; esac
+t() { if [ "$DOCK_DIL" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+
 LC_ALL=C
 export LC_ALL
 
@@ -16,7 +22,7 @@ have() { command -v "$1" >/dev/null 2>&1; }
 first_line() { printf '%s' "$1" | tr '\r' '\n' | sed -n '/./{p;q}' | cut -c1-160; }
 
 if ! have tailscale; then
-    echo "TX|yok|tailscale kurulu değil"
+    echo "TX|yok|$(t 'tailscale kurulu değil' 'tailscale is not installed')"
     exit 0
 fi
 
@@ -67,9 +73,9 @@ baglan)
     done
     case "$st" in
     Running) ;;
-    NeedsLogin|NeedsMachineAuth) echo "TX|giris|Tailscale'e giriş gerekiyor"; exit 3;;
+    NeedsLogin|NeedsMachineAuth) echo "TX|giris|$(t "Tailscale'e giriş gerekiyor" 'Tailscale needs a login')"; exit 3;;
     '') daemon_error; exit 3;;
-    *) echo "TX|durum|Tailscale hazır değil ($st)"; exit 3;;
+    *) echo "TX|durum|$(t 'Tailscale hazır değil' 'Tailscale is not ready') ($st)"; exit 3;;
     esac
 
     name="$target"
@@ -79,7 +85,7 @@ baglan)
         [ -z "$name" ] && name="$fallback"
     fi
     name="${name%.}"
-    if ! valid_name "$name"; then echo "TX|ad|Geçersiz sunucu adı"; exit 2; fi
+    if ! valid_name "$name"; then echo "TX|ad|$(t 'Geçersiz sunucu adı' 'Invalid server name')"; exit 2; fi
 
     # Tailscale yeni açıldıysa sunucu listesi birkaç saniye gecikebilir: birkaç kez dene
     err=""
@@ -101,11 +107,11 @@ dogrula)
     elif have wget; then
         body="$(wget -q -T 6 -O - https://am.i.mullvad.net/json 2>/dev/null)"
     else
-        echo "TX|net|curl yok"; exit 0
+        echo "TX|net|$(t 'curl yok' 'curl not found')"; exit 0
     fi
     case "$body" in
         *mullvad_exit_ip*) printf '%s\n' "$body" | tr -d '\r\n'; echo ;;
-        *) echo "TX|net|am.i.mullvad.net yanıt vermedi" ;;
+        *) echo "TX|net|am.i.mullvad.net $(t 'yanıt vermedi' 'did not respond')" ;;
     esac
     exit 0
     ;;

@@ -13,6 +13,18 @@ var NAMES = {
     chain: "Zincir sallama",
     tail: "Kuyruk vuruşu"
 };
+// v23: İngilizce adlar (dil ayarı English iken)
+var NAMES_EN = {
+    glasses: "Shades toss",
+    breakdance: "Breakdance",
+    guitar: "Guitar solo",
+    moonwalk: "Moonwalk",
+    chain: "Chain swing",
+    tail: "Tail slam"
+};
+function moveName(move, ing) {
+    return (ing ? NAMES_EN : NAMES)[move] || move;
+}
 var DURATION = { glasses: 1700, breakdance: 2000, guitar: 2400, moonwalk: 2600, chain: 2000, tail: 1500 };
 var SOFT = ["moonwalk", "chain"];   // hafif drop'ta eğilim
 var HARD = ["glasses", "tail"];     // sert drop'ta eğilim

@@ -1,10 +1,15 @@
 import QtQuick
 import QtQuick.Effects
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Şu an çalan: kapak, şarkı, sanatçı, geri/oynat/ileri ve mini ekolayzer.
 Island {
     id: np
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property string title: ""
     property string artist: ""
@@ -40,7 +45,7 @@ Island {
             width: np.coverS; height: np.coverS
             anchors.verticalCenter: parent.verticalCenter
             mainText: np.title
-            subText: np.artist + (np.playerName ? "\n" + np.playerName + " · tıkla: pencereyi aç" : "")
+            subText: np.artist + (np.playerName ? "\n" + np.playerName + dl(" · tıkla: pencereyi aç", " · click: open window") : "")
 
             Rectangle {
                 id: coverMask
@@ -115,7 +120,7 @@ Island {
             spacing: Math.round(np.h * 0.02)
             Text {
                 width: parent.width
-                text: np.title || "Sessizlik"
+                text: np.title || dl("Sessizlik", "Silence")
                 color: pal.text
                 font.pixelSize: Math.round(np.h * 0.3)
                 font.weight: Font.DemiBold
@@ -123,7 +128,7 @@ Island {
             }
             Text {
                 width: parent.width
-                text: np.artist || (np.playing ? "" : "duraklatıldı")
+                text: np.artist || (np.playing ? "" : dl("duraklatıldı", "paused"))
                 color: pal.hotPink
                 opacity: 0.85
                 font.pixelSize: Math.round(np.h * 0.23)

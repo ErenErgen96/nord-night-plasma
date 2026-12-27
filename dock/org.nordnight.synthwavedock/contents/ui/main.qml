@@ -6,6 +6,7 @@ import org.kde.plasma.extras as PlasmaExtras
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.taskmanager as TaskManager
 import "Themes.js" as Themes
+import "Dil.js" as Dil
 
 PlasmoidItem {
     id: root
@@ -14,6 +15,8 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
 
     readonly property var cfg: Plasmoid.configuration
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
     property Item dockItem: null
 
     // ---------- tema (v16) ----------
@@ -29,22 +32,22 @@ PlasmoidItem {
     // Sağ tık menüsü (Kroko/simge, şarkı, saat ya da masaüstü düğmesinin üstünde): Tema bölümü
     Plasmoid.contextualActions: [
         PlasmaCore.Action {
-            text: "Tema: Synthwave" + (root.themeName === "synthwave" ? "  ✓" : "")
+            text: root.dl("Tema: Synthwave", "Theme: Synthwave") + (root.themeName === "synthwave" ? "  ✓" : "")
             icon.name: "color-management"
             onTriggered: root.setTheme("synthwave")
         },
         PlasmaCore.Action {
-            text: "Tema: Cam" + (root.themeName === "cam" ? "  ✓" : "")
+            text: root.dl("Tema: Cam", "Theme: Glass") + (root.themeName === "cam" ? "  ✓" : "")
             icon.name: "color-management"
             onTriggered: root.setTheme("cam")
         },
         PlasmaCore.Action {
-            text: "Tema: Mono" + (root.themeName === "mono" ? "  ✓" : "")
+            text: root.dl("Tema: Mono", "Theme: Mono") + (root.themeName === "mono" ? "  ✓" : "")
             icon.name: "color-management"
             onTriggered: root.setTheme("mono")
         },
         PlasmaCore.Action {
-            text: "Tema: Pastel" + (root.themeName === "pastel" ? "  ✓" : "")
+            text: root.dl("Tema: Pastel", "Theme: Pastel") + (root.themeName === "pastel" ? "  ✓" : "")
             icon.name: "color-management"
             onTriggered: root.setTheme("pastel")
         }
@@ -180,7 +183,7 @@ PlasmoidItem {
         }
     }
     readonly property var ts: tsLoader.status === Loader.Ready ? tsLoader.item : null
-    readonly property string favoriteName: root.cfg.vpnFavorite ? ((root.ts ? root.ts.labelOfHost(root.cfg.vpnFavorite) : "") || "Favori") : ""
+    readonly property string favoriteName: root.cfg.vpnFavorite ? ((root.ts ? root.ts.labelOfHost(root.cfg.vpnFavorite) : "") || root.dl("Favori", "Favorite")) : ""
     Loader {
         id: vpnPopupLoader
         active: root.ts !== null
@@ -241,14 +244,14 @@ PlasmoidItem {
             var lines = String(data.stdout || "").trim().split("\n");
             var p = lines[lines.length - 1].split("|");
             if (p[0] === "OK") {
-                root.shotInfo = String(p[1] || "").replace(/^.*\//, "") + (p[2] ? " (panoda)" : "");
+                root.shotInfo = String(p[1] || "").replace(/^.*\//, "") + (p[2] ? root.dl(" (panoda)", " (copied)") : "");
                 root.shotState = "ok";
                 shotReset.interval = 1600;
             } else if (p[0] === "IPTAL") {
                 root.shotState = "";
                 return;
             } else {
-                root.shotInfo = p[1] || String(data.stderr || "").trim().split("\n")[0] || "bilinmeyen hata";
+                root.shotInfo = p[1] || String(data.stderr || "").trim().split("\n")[0] || root.dl("bilinmeyen hata", "unknown error");
                 root.shotState = "fail";
                 shotReset.interval = 3000;
                 console.warn("SynthwaveDock ekran görüntüsü: " + root.shotInfo);
@@ -266,7 +269,7 @@ PlasmoidItem {
             root.shotState = "busy";
             shotGuard.restart();
         }
-        shotSource.connectSource("bash '" + root.shotScript.replace(/'/g, "'\\''") + "' " + mode + " #" + (++shotSource.n));
+        shotSource.connectSource(Dil.env(root.ing) + "bash '" + root.shotScript.replace(/'/g, "'\\''") + "' " + mode + " #" + (++shotSource.n));
     }
 
     // ---------- Kroko'nun uygulama menüsü ----------
@@ -499,10 +502,10 @@ PlasmoidItem {
     function openVolMenu(item) {
         if (!root.quickPopup) return;
         var c = root.quickPopup.content;
-        c.title = "SES";
+        c.title = root.dl("SES", "SOUND");
         c.entries = [
-            { id: "mute", text: root.vol && root.vol.muted ? "Sesi aç" : "Sessize al", glyph: root.vol && root.vol.muted ? root.gSpeaker : root.gMute },
-            { id: "soundSettings", text: "Ses ayarları", glyph: root.gGear }
+            { id: "mute", text: root.vol && root.vol.muted ? root.dl("Sesi aç", "Unmute") : root.dl("Sessize al", "Mute"), glyph: root.vol && root.vol.muted ? root.gSpeaker : root.gMute },
+            { id: "soundSettings", text: root.dl("Ses ayarları", "Sound settings"), glyph: root.gGear }
         ];
         root.quickPopup.toggle(item, "vol");
     }
@@ -512,8 +515,8 @@ PlasmoidItem {
         c.title = "BLUETOOTH";
         var list = [];
         if (root.btState >= 0)
-            list.push({ id: "bt", text: root.btState > 0 ? "Bluetooth'u kapat" : "Bluetooth'u aç", glyph: root.gBt });
-        list.push({ id: "btSettings", text: "Cihazlar ve ayarlar", glyph: root.gGear });
+            list.push({ id: "bt", text: root.btState > 0 ? root.dl("Bluetooth'u kapat", "Turn off Bluetooth") : root.dl("Bluetooth'u aç", "Turn on Bluetooth"), glyph: root.gBt });
+        list.push({ id: "btSettings", text: root.dl("Cihazlar ve ayarlar", "Devices and settings"), glyph: root.gGear });
         c.entries = list;
         root.quickPopup.toggle(item, "bt");
     }
@@ -630,12 +633,12 @@ PlasmoidItem {
         property bool launcherOnly: false
 
         PlasmaExtras.MenuItem {
-            text: "Yeni pencere"
+            text: root.dl("Yeni pencere", "New window")
             icon: "window-new"
             onClicked: tasksModel.requestNewInstance(tasksModel.makeModelIndex(taskMenu.row))
         }
         PlasmaExtras.MenuItem {
-            text: taskMenu.pinned ? "Dock'tan sök" : "Dock'a sabitle"
+            text: taskMenu.pinned ? root.dl("Dock'tan sök", "Unpin from Dock") : root.dl("Dock'a sabitle", "Pin to Dock")
             icon: taskMenu.pinned ? "window-unpin" : "window-pin"
             visible: taskMenu.url !== ""
             onClicked: {
@@ -646,7 +649,7 @@ PlasmoidItem {
             }
         }
         PlasmaExtras.MenuItem {
-            text: "Kapat"
+            text: root.dl("Kapat", "Close")
             icon: "window-close"
             visible: !taskMenu.launcherOnly
             onClicked: tasksModel.requestClose(tasksModel.makeModelIndex(taskMenu.row))

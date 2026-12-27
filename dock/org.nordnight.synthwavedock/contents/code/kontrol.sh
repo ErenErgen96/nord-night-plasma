@@ -7,6 +7,10 @@
 #   gece                       gece ışığını aç / kapat
 #   profil AD                  güç profilini değiştir
 #   vpn up|down AD             VPN bağlantısını aç / kapat
+# v23: dil. QML DOCK_DIL=en|tr verir; yoksa sistemin diline bakar.
+# (LC_ALL=C satırından önce olmalı, yoksa sistemin dili hep "C" görünür.)
+case "${DOCK_DIL:-}" in en|tr) ;; *) case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in tr*) DOCK_DIL=tr ;; *) DOCK_DIL=en ;; esac ;; esac
+t() { if [ "$DOCK_DIL" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 LC_ALL=C
 export LC_ALL
 
@@ -66,7 +70,7 @@ parlaklik)
             cur="$(prop org.kde.ScreenBrightness "$p" $i Brightness)"
             max="$(prop org.kde.ScreenBrightness "$p" $i MaxBrightness)"
             if [ -n "$max" ] && [ "$max" -gt 0 ] 2>/dev/null; then
-                echo "B|kde|$n|${label:-Ekran}|${cur:-0}|$max"
+                echo "B|kde|$n|${label:-$(t Ekran Display)}|${cur:-0}|$max"
                 found=1
             fi
         done
@@ -86,7 +90,7 @@ parlaklik)
                     # 'VCP 10 C 50 100'
                     set -- $v
                     if [ "${3:-}" = C ] && [ -n "${5:-}" ]; then
-                        echo "B|ddc|$no|${label:-Monitör}|$4|$5"
+                        echo "B|ddc|$no|${label:-$(t Monitör Monitor)}|$4|$5"
                         found=1
                     fi
                     no=0
@@ -97,13 +101,13 @@ parlaklik)
     fi
     if [ $found = 0 ]; then
         if ! have ddcutil; then
-            echo "BX|Plasma bu ekranın parlaklığını göremiyor ve ddcutil kurulu değil. Harici monitör için: sudo pacman -S ddcutil, sonra oturumu kapatıp aç."
+            echo "BX|$(t 'Plasma bu ekranın parlaklığını göremiyor ve ddcutil kurulu değil. Harici monitör için: sudo pacman -S ddcutil, sonra oturumu kapatıp aç.' "Plasma can't see this display's brightness and ddcutil isn't installed. For an external monitor: sudo pacman -S ddcutil, then log out and back in.")"
         elif ! ls /dev/i2c-* >/dev/null 2>&1; then
-            echo "BX|Monitörle konuşmak için i2c-dev modülü gerekiyor. Bir kez: sudo modprobe i2c-dev ; kalıcı olsun diye: echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf"
+            echo "BX|$(t 'Monitörle konuşmak için i2c-dev modülü gerekiyor. Bir kez: sudo modprobe i2c-dev ; kalıcı olsun diye: echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf' 'Talking to the monitor needs the i2c-dev module. Once: sudo modprobe i2c-dev ; to make it permanent: echo i2c-dev | sudo tee /etc/modules-load.d/i2c-dev.conf')"
         elif ! [ -r "$(ls /dev/i2c-* | head -1)" ] || ! [ -w "$(ls /dev/i2c-* | head -1)" ]; then
-            echo "BX|i2c aygıtlarına erişim izni yok. ddcutil paketinin kuralı yüklenmemiş olabilir; bir kez oturumu kapatıp aç ya da kullanıcını i2c grubuna ekle."
+            echo "BX|$(t 'i2c aygıtlarına erişim izni yok. ddcutil paketinin kuralı yüklenmemiş olabilir; bir kez oturumu kapatıp aç ya da kullanıcını i2c grubuna ekle.' "No permission to access i2c devices. The ddcutil package's rule may not be loaded yet; log out and back in once, or add your user to the i2c group.")"
         else
-            echo "BX|Monitör DDC/CI'a cevap vermedi. Monitörün kendi menüsünde DDC/CI seçeneği açık mı, bir bak."
+            echo "BX|$(t "Monitör DDC/CI'a cevap vermedi. Monitörün kendi menüsünde DDC/CI seçeneği açık mı, bir bak." "The monitor didn't answer DDC/CI. Check that DDC/CI is turned on in the monitor's own menu.")"
         fi
     fi
     ;;
@@ -123,7 +127,7 @@ parlaklik-ayarla)
 
 gece)
     ru="$(nl running)"; inh="$(nl inhibited)"; en="$(nl enabled)"
-    if [ -z "$ru" ]; then echo "NX|Gece ışığına ulaşılamadı."; night_line; exit 0; fi
+    if [ -z "$ru" ]; then echo "NX|$(t 'Gece ışığına ulaşılamadı.' "Couldn't reach Night Light.")"; night_line; exit 0; fi
     if [ "$ru" = true ]; then
         # Plasma 6.9+: elle kapat; eskisinde KWin'in "Gece ışığını duraklat" kısayolu
         nlcall deactivateManual b true || nl_toggle_shortcut
@@ -136,9 +140,9 @@ gece)
             sleep 0.3
             if [ "$(nl running)" != true ] && ! nlcall activateManual b true; then
                 if [ "$en" != true ]; then
-                    echo "NX|Gece ışığı sistem ayarlarında kapalı. Sağ tıkla ayarları açıp bir kez etkinleştir."
+                    echo "NX|$(t 'Gece ışığı sistem ayarlarında kapalı. Sağ tıkla ayarları açıp bir kez etkinleştir.' 'Night Light is off in System Settings. Right-click to open settings and enable it once.')"
                 else
-                    echo "NX|Gece ışığı şu an programına göre kapalı (gündüz). Sağ tıkla saatlerini değiştirebilirsin."
+                    echo "NX|$(t 'Gece ışığı şu an programına göre kapalı (gündüz). Sağ tıkla saatlerini değiştirebilirsin.' "Night Light is off right now by its schedule (daytime). Right-click to change its times.")"
                 fi
             fi
         fi

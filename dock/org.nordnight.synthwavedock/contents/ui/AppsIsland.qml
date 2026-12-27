@@ -1,11 +1,16 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Sabitlenmiş ve açık uygulamalar. Açık olanın altında neon pembe nokta(lar),
 // odaktaki pencerenin altında camgöbeği-pembe ışıklı çizgi.
 Island {
     id: apps
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property var model: null
 
@@ -40,7 +45,7 @@ Island {
                 width: apps.cell
                 height: apps.h
                 mainText: model.AppName || model.display || ""
-                subText: running ? (windows > 1 ? windows + " pencere açık" : "Açık") : "Sabitlenmiş · tıkla ve aç"
+                subText: running ? (windows > 1 ? apps.dl(windows + " pencere açık", windows + " windows open") : apps.dl("Açık", "Open")) : apps.dl("Sabitlenmiş · tıkla ve aç", "Pinned · click to open")
 
                 Rectangle {   // fare üstündeyken arkada yumuşak pembe ışık
                     anchors.centerIn: icon

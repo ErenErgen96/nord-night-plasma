@@ -1,12 +1,17 @@
 import QtQuick
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
 import "AppList.js" as AppList
+import "Dil.js" as Dil
 
 // Kroko'nun uygulama menüsü: gün batımı sahnesi, konuşma balonu, arama, gözdeler,
 // tüm uygulamalar ve güç düğmeleri. Plasma'ya bağlı bir şey yok; MenuPopup besler.
 Island {
     id: menu
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property var apps: []            // [{ name, icon, key, cat, extra, path }]
     property var favorites: []       // aynı biçimde, en fazla 8
@@ -37,12 +42,12 @@ Island {
     property string query: ""
     readonly property bool searching: query.trim() !== ""
     property string category: "all"
-    readonly property var categories: AppList.categoriesIn(apps)
+    readonly property var categories: AppList.categoriesIn(apps, ing)
     readonly property string categoryLabel: {
         for (var i = 0; i < categories.length; ++i)
             if (categories[i].id === category)
                 return categories[i].label;
-        return "Tümü";
+        return dl("Tümü", "All");
     }
     // arama her zaman tüm kategorilerde yapılır
     readonly property var results: searching ? AppList.search(apps, query) : AppList.inCategory(apps, category)
@@ -68,11 +73,14 @@ Island {
         current = 0;
         var h = new Date().getHours();
         var who = userName ? " " + userName : "";
-        greeting = (h >= 5 && h < 12 ? "Günaydın" : h < 18 && h >= 12 ? "Selam" : h >= 18 && h < 23 ? "İyi akşamlar" : "Gece kuşu") + who + "!";
-        var lines = !pal.mascot ? ["Bugün ne açıyoruz?", "Bir şey yaz, bulayım.", "Hangi pencereyi çağırayım?"]
+        greeting = (h >= 5 && h < 12 ? dl("Günaydın", "Good morning") : h < 18 && h >= 12 ? dl("Selam", "Hi") : h >= 18 && h < 23 ? dl("İyi akşamlar", "Good evening") : dl("Gece kuşu", "Night owl")) + who + "!";
+        var lines = !pal.mascot ? (ing ? ["What are we opening today?", "Type something, I'll find it.", "Which window should I bring up?"]
+                                       : ["Bugün ne açıyoruz?", "Bir şey yaz, bulayım.", "Hangi pencereyi çağırayım?"])
             : dancing
-            ? ["Bu şarkıyla her şey açılır.", "Dans ederken de bulurum, yaz.", "Ritmi kaçırmadan ne açalım?"]
-            : ["Bugün ne açıyoruz?", "Bir şey yaz, ben bulayım.", "Kroko hazır, sen söyle.", "Hangi pencereyi çağırayım?"];
+            ? (ing ? ["Everything opens to this song.", "I can find it while dancing, type away.", "What shall we open without missing a beat?"]
+                   : ["Bu şarkıyla her şey açılır.", "Dans ederken de bulurum, yaz.", "Ritmi kaçırmadan ne açalım?"])
+            : (ing ? ["What are we opening today?", "Type something, I'll find it.", "Kroko's ready, just say it.", "Which window should I bring up?"]
+                   : ["Bugün ne açıyoruz?", "Bir şey yaz, ben bulayım.", "Kroko hazır, sen söyle.", "Hangi pencereyi çağırayım?"]);
         subline = lines[Math.floor(Math.random() * lines.length)];
         if (pal.mascot) kroko.hop();
     }
@@ -100,19 +108,19 @@ Island {
         if (!pal.mascot) {
             // sade temalarda şakalar yok
         } else if (q === "kroko" || q === "timsah")
-            return "Beni mi aradın? Buradayım işte!";
+            return dl("Beni mi aradın? Buradayım işte!", "Looking for me? Here I am!");
         else if (q === "dans" || q === "dance" || q === "disko")
-            return "Sen istedin, al bakalım!";
+            return dl("Sen istedin, al bakalım!", "You asked for it!");
         else if (q === "80" || q === "80s" || q === "synthwave" || q === "miami")
-            return "Seksenler hiç bitmedi, sadece bize kaldı.";
+            return dl("Seksenler hiç bitmedi, sadece bize kaldı.", "The eighties never ended, they just stayed with us.");
         if (results.length === 0)
-            return "Bunu bulamadım. Enter'a bas, Plasma'nın aramasına sorayım.";
+            return dl("Bunu bulamadım. Enter'a bas, Plasma'nın aramasına sorayım.", "Can't find that. Press Enter and I'll ask Plasma search.");
         if (results.length === 1)
-            return "Tek aday: " + results[0].name + ". Enter'a bas, açayım.";
-        return results.length + " sonuç var, ilki seçili.";
+            return dl("Tek aday: " + results[0].name + ". Enter'a bas, açayım.", "One match: " + results[0].name + ". Press Enter to open it.");
+        return dl(results.length + " sonuç var, ilki seçili.", results.length + " results, the first is selected.");
     }
     onReactionChanged: {
-        if (pal.mascot && (reaction.indexOf("Beni mi") === 0 || reaction.indexOf("Sen istedin") === 0))
+        if (pal.mascot && (reaction.indexOf(dl("Beni mi", "Looking for me")) === 0 || reaction.indexOf(dl("Sen istedin", "You asked")) === 0))
             kroko.spin();
     }
 
@@ -310,7 +318,7 @@ Island {
             onTextChanged: menu.query = text
             Text {
                 visible: search.text === ""
-                text: "Uygulama ara… (yazmaya başla)"
+                text: menu.dl("Uygulama ara… (yazmaya başla)", "Search apps… (just start typing)")
                 color: pal.textDim
                 opacity: 0.7
                 font: search.font
@@ -355,7 +363,7 @@ Island {
         visible: !menu.searching && menu.favorites.length > 0
 
         Text {
-            text: "GÖZDELER"
+            text: menu.dl("GÖZDELER", "FAVORITES")
             color: pal.hotPink
             font.family: menu.retroFont
             font.weight: pal.weight
@@ -455,8 +463,8 @@ Island {
         id: listTitle
         x: catList.x + catList.width + 14
         y: catList.y
-        text: menu.searching ? "SONUÇLAR · " + menu.results.length
-                             : menu.categoryLabel.toLocaleUpperCase("tr-TR") + (menu.results.length ? " · " + menu.results.length : "")
+        text: menu.searching ? menu.dl("SONUÇLAR · ", "RESULTS · ") + menu.results.length
+                             : (menu.ing ? menu.categoryLabel.toUpperCase() : menu.categoryLabel.toLocaleUpperCase("tr-TR")) + (menu.results.length ? " · " + menu.results.length : "")
         color: pal.cyan
         font.family: menu.retroFont
         font.weight: pal.weight
@@ -491,7 +499,7 @@ Island {
         Text {
             anchors.centerIn: parent
             visible: menu.apps.length === 0
-            text: menu.loading ? "Uygulamalar yükleniyor…" : "Uygulama listesi gelmedi.\nYazıp Enter'a basarsan Plasma'nın aramasına sorarım."
+            text: menu.loading ? menu.dl("Uygulamalar yükleniyor…", "Loading apps…") : menu.dl("Uygulama listesi gelmedi.\nYazıp Enter'a basarsan Plasma'nın aramasına sorarım.", "The app list didn't load.\nType and press Enter to ask Plasma search.")
             horizontalAlignment: Text.AlignHCenter
             color: pal.textDim
             font.pixelSize: 14
@@ -529,7 +537,7 @@ Island {
 
         Text {
             y: 18
-            text: "Enter: aç · Esc: kapat · Oklar: gez · PgUp/PgDn: kategori"
+            text: menu.dl("Enter: aç · Esc: kapat · Oklar: gez · PgUp/PgDn: kategori", "Enter: open · Esc: close · Arrows: move · PgUp/PgDn: category")
             color: pal.textDim
             opacity: 0.75
             font.pixelSize: 12
@@ -541,11 +549,11 @@ Island {
             spacing: 8
             Repeater {
                 model: [
-                    { act: "lock", tip: "Kilitle", path: "M6 11 H18 V20 H6 Z M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11", danger: false },
-                    { act: "sleep", tip: "Uyku", path: "M14.5 4 A8 8 0 1 0 20 14.5 A6.5 6.5 0 1 1 14.5 4 Z", danger: false },
-                    { act: "logout", tip: "Oturumu kapat", path: "M10 4 H5 V20 H10 M11 12 H20 M16.5 8.5 L20 12 L16.5 15.5", danger: false },
-                    { act: "reboot", tip: "Yeniden başlat", path: "M19 12 A7 7 0 1 1 16.6 6.7 M17.5 3 V7.2 H13.3", danger: true },
-                    { act: "shutdown", tip: "Kapat", path: "M12 3.5 V11 M7.2 6.5 A7.5 7.5 0 1 0 16.8 6.5", danger: true }
+                    { act: "lock", tip: menu.dl("Kilitle", "Lock"), path: "M6 11 H18 V20 H6 Z M8.5 11 V8 A3.5 3.5 0 0 1 15.5 8 V11", danger: false },
+                    { act: "sleep", tip: menu.dl("Uyku", "Sleep"), path: "M14.5 4 A8 8 0 1 0 20 14.5 A6.5 6.5 0 1 1 14.5 4 Z", danger: false },
+                    { act: "logout", tip: menu.dl("Oturumu kapat", "Log out"), path: "M10 4 H5 V20 H10 M11 12 H20 M16.5 8.5 L20 12 L16.5 15.5", danger: false },
+                    { act: "reboot", tip: menu.dl("Yeniden başlat", "Restart"), path: "M19 12 A7 7 0 1 1 16.6 6.7 M17.5 3 V7.2 H13.3", danger: true },
+                    { act: "shutdown", tip: menu.dl("Kapat", "Shut down"), path: "M12 3.5 V11 M7.2 6.5 A7.5 7.5 0 1 0 16.8 6.5", danger: true }
                 ]
                 delegate: Item {
                     width: 38; height: 38

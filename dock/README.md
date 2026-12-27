@@ -10,5 +10,5 @@ See the [main README](../README.md) for features and the one-line install.
 ./uninstall.sh           # remove it (remove the widget from your panel first)
 ```
 
-Settings: right-click the dock > Configure Synthwave Dock. Themes: right-click > Tema.
-The dock's labels are in Turkish for now.
+Settings: right-click the dock > Configure Synthwave Dock. Themes: right-click > Theme.
+Language: English or Turkish, set under Configure > Language (follows the system by default).

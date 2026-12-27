@@ -7,6 +7,7 @@
     <entry name="launchers" type="StringList">
       <default>@LAUNCHERS@</default>
     </entry>
+    <entry name="dil" type="Int"><default>0</default></entry>
     <entry name="dockTheme" type="String"><default>synthwave</default></entry>
     <entry name="showMascot" type="Bool"><default>true</default></entry>
     <entry name="showNowPlaying" type="Bool"><default>true</default></entry>

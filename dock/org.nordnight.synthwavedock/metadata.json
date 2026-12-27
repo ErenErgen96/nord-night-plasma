@@ -6,13 +6,13 @@
             }
         ],
         "Category": "Tasks",
-        "Description": "Neon synthwave dock: apps, now playing, music-reactive equalizer, one-click VPN (Tailscale exit node), retro clock and a dancing crocodile mascot; Cam, Mono and Pastel themes; screenshot button; clipboard history and pending updates in the control panel",
+        "Description": "Neon synthwave dock: apps, now playing, music-reactive equalizer, one-click VPN (Tailscale exit node), retro clock and a dancing crocodile mascot; Glass, Mono and Pastel themes; screenshot button; clipboard history and pending updates in the control panel; English and Turkish",
         "Icon": "user-desktop",
         "Id": "org.nordnight.synthwavedock",
         "License": "MIT",
         "Name": "Synthwave Dock",
-        "Version": "22",
-        "Description[tr]": "Neon adacıklı synthwave dock: uygulamalar, şu an çalan, müziğe zıplayan ekolayzer, tek tıkla VPN düğmesi (Tailscale exit node), retro saat ve dans eden Kroko; Cam, Mono ve Pastel temaları; ekran görüntüsü düğmesi; kontrol panelinde pano geçmişi ve bekleyen güncellemeler",
+        "Version": "23",
+        "Description[tr]": "Neon adacıklı synthwave dock: uygulamalar, şu an çalan, müziğe zıplayan ekolayzer, tek tıkla VPN düğmesi (Tailscale exit node), retro saat ve dans eden Kroko; Cam, Mono ve Pastel temaları; ekran görüntüsü düğmesi; kontrol panelinde pano geçmişi ve bekleyen güncellemeler; Türkçe ve İngilizce",
         "Website": "https://github.com/ErenErgen96/nord-night-plasma"
     },
     "KPackageStructure": "Plasma/Applet",

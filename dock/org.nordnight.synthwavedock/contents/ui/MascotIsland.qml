@@ -1,10 +1,15 @@
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
 import "KrokoMoves.js" as Moves
+import "Dil.js" as Dil
 
 // Kroko'nun sahnesi: retro gün batımı, neon ufuk çizgisi ve ızgara zemin.
 Island {
     id: stage
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property bool dancing: false
     property int beatNo: 0
@@ -143,7 +148,7 @@ Island {
         frozen: stage.frozen
         peek: tipMouse.containsMouse
         onSlam: stage.slam()
-        onMoveStarted: name => stage.line = Moves.NAMES[name] + "!"
+        onMoveStarted: name => stage.line = Moves.moveName(name, stage.ing) + "!"
     }
 
     // nadir kombo: Kroko'nun üstünde bir an "KOMBO!" yazısı
@@ -153,7 +158,7 @@ Island {
         function show() { badgeAnim.restart(); }
         anchors.horizontalCenter: kroko.horizontalCenter
         y: Math.round(stage.h * 0.04)
-        text: "KOMBO!"
+        text: dl("KOMBO!", "COMBO!")
         font.pixelSize: Math.max(8, Math.round(stage.h * 0.2))
         font.bold: true
         font.letterSpacing: 1
@@ -173,7 +178,16 @@ Island {
         }
     }
 
-    readonly property var danceLines: [
+    readonly property var danceLines: ing ? [
+        "This song is so me!",
+        "The shades aren't for the sun, they're for the charisma.",
+        "The eighties never ended, they just stayed with us.",
+        "More bass, please!",
+        "I used to dance like this in Miami.",
+        "Middle-click and I'll do a spin.",
+        "When the drop hits, I'll pull a trick. Watch!",
+        "Double-click and I'll bust a move."
+    ] : [
         "Bu şarkı tam benlik!",
         "Gözlüğü güneş için değil, karizma için takıyorum.",
         "Seksenler hiç bitmedi, sadece bize kaldı.",
@@ -183,7 +197,12 @@ Island {
         "Drop gelince bir numara yapacağım, izle.",
         "Çift tıkla, bir hareket çekeyim."
     ]
-    readonly property var sleepLines: [
+    readonly property var sleepLines: ing ? [
+        "No music, Kroko is asleep. Play a song to get Kroko dancing.",
+        "Zzz… dreaming of Miami.",
+        "Shades on my forehead, sleep in my eyes.",
+        "Modern Talking is all it takes to wake me up."
+    ] : [
         "Müzik yok, Kroko uyuyor. Bir şarkı aç, kalkıp dans etsin.",
         "Zzz… rüyamda Miami'deyim.",
         "Gözlüğüm alnımda, uykum gözümde.",
@@ -220,7 +239,7 @@ Island {
     PlasmaCore.ToolTipArea {
         id: tip
         anchors.fill: parent
-        mainText: pal.mascot ? "Kroko · tıkla: uygulamalar · çift tık: dans hareketi" : "Uygulamalar"
+        mainText: pal.mascot ? dl("Kroko · tıkla: uygulamalar · çift tık: dans hareketi", "Kroko · click: apps · double-click: dance move") : dl("Uygulamalar", "Apps")
         subText: pal.mascot ? stage.line : ""
         MouseArea {
             id: tipMouse

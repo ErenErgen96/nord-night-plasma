@@ -1,11 +1,16 @@
 import QtQuick
 import QtQuick.Shapes
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Ses, ağ ve Bluetooth: üç neon simge. Veriyi main.qml verir, bu dosya sadece çizer.
 // v18: dişlinin soluna ekran görüntüsü düğmesi (sol tık tüm ekran, sağ tık alan, orta tık klasör).
 Island {
     id: sys
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     // ses
     property bool volumeKnown: false
@@ -66,8 +71,8 @@ Island {
             width: sys.cell; height: sys.h
             PlasmaCore.ToolTipArea {
                 anchors.fill: parent
-                mainText: !sys.volumeKnown ? "Ses" : (sys.muted ? "Ses kapalı" : "Ses %" + Math.round(sys.volume * 100))
-                subText: (sys.soundDevice ? sys.soundDevice + "\n" : "") + "Tıkla: sessize al · Tekerlek: ses · Sağ tık: ayarlar"
+                mainText: !sys.volumeKnown ? sys.dl("Ses", "Volume") : (sys.muted ? sys.dl("Ses kapalı", "Muted") : sys.dl("Ses %" + Math.round(sys.volume * 100), "Volume " + Math.round(sys.volume * 100) + "%"))
+                subText: (sys.soundDevice ? sys.soundDevice + "\n" : "") + sys.dl("Tıkla: sessize al · Tekerlek: ses · Sağ tık: ayarlar", "Click: mute · Scroll: volume · Right-click: settings")
                 MouseArea {
                     id: volMouse
                     anchors.fill: parent
@@ -166,10 +171,10 @@ Island {
             width: sys.cell; height: sys.h
             PlasmaCore.ToolTipArea {
                 anchors.fill: parent
-                mainText: sys.netKind === "wired" ? "Kablolu ağ"
-                        : sys.netKind === "off" ? "Wi-Fi kapalı"
-                        : sys.netKind === "none" ? "Bağlantı yok" : "Wi-Fi"
-                subText: (sys.netText ? sys.netText + "\n" : "") + "Tıkla: ağ menüsü"
+                mainText: sys.netKind === "wired" ? sys.dl("Kablolu ağ", "Wired network")
+                        : sys.netKind === "off" ? sys.dl("Wi-Fi kapalı", "Wi-Fi off")
+                        : sys.netKind === "none" ? sys.dl("Bağlantı yok", "Not connected") : "Wi-Fi"
+                subText: (sys.netText ? sys.netText + "\n" : "") + sys.dl("Tıkla: ağ menüsü", "Click: network menu")
                 MouseArea {
                     id: netMouse
                     anchors.fill: parent
@@ -247,9 +252,10 @@ Island {
             width: sys.cell; height: sys.h
             PlasmaCore.ToolTipArea {
                 anchors.fill: parent
-                mainText: sys.btState < 0 ? "Bluetooth yok" : sys.btState === 0 ? "Bluetooth kapalı"
-                        : sys.btState === 2 ? "Bluetooth: " + sys.btCount + " cihaz bağlı" : "Bluetooth açık"
-                subText: (sys.btText ? sys.btText + "\n" : "") + "Tıkla: aç / kapat · Sağ tık: cihazlar ve ayarlar"
+                mainText: sys.btState < 0 ? sys.dl("Bluetooth yok", "No Bluetooth") : sys.btState === 0 ? sys.dl("Bluetooth kapalı", "Bluetooth off")
+                        : sys.btState === 2 ? sys.dl("Bluetooth: " + sys.btCount + " cihaz bağlı", "Bluetooth: " + sys.btCount + (sys.btCount === 1 ? " device" : " devices") + " connected")
+                        : sys.dl("Bluetooth açık", "Bluetooth on")
+                subText: (sys.btText ? sys.btText + "\n" : "") + sys.dl("Tıkla: aç / kapat · Sağ tık: cihazlar ve ayarlar", "Click: on / off · Right-click: devices and settings")
                 MouseArea {
                     id: btMouse
                     anchors.fill: parent
@@ -312,10 +318,10 @@ Island {
             PlasmaCore.ToolTipArea {
                 id: shotTip
                 anchors.fill: parent
-                mainText: sys.shotState === "fail" ? "Ekran görüntüsü alınamadı" : "Ekran görüntüsü"
+                mainText: sys.shotState === "fail" ? sys.dl("Ekran görüntüsü alınamadı", "Screenshot failed") : sys.dl("Ekran görüntüsü", "Screenshot")
                 subText: (sys.shotState === "fail" && sys.shotInfo ? sys.shotInfo + "\n"
-                          : sys.shotInfo ? "Son: " + sys.shotInfo + "\n" : "")
-                         + "Tıkla: tüm ekran (kaydeder, panoya kopyalar)\nSağ tık: klasörü aç · Orta tık: alan seç"
+                          : sys.shotInfo ? sys.dl("Son: ", "Last: ") + sys.shotInfo + "\n" : "")
+                         + sys.dl("Tıkla: tüm ekran (kaydeder, panoya kopyalar)\nSağ tık: klasörü aç · Orta tık: alan seç", "Click: full screen (saves, copies to clipboard)\nRight-click: open folder · Middle-click: select area")
                 active: sys.shotState !== "busy"
                 MouseArea {
                     id: shotMouse
@@ -394,8 +400,8 @@ Island {
             width: sys.cell; height: sys.h
             PlasmaCore.ToolTipArea {
                 anchors.fill: parent
-                mainText: "Kontrol paneli"
-                subText: (sys.gearAlert ? "Ağ bağlantısı yok\n" : "") + (sys.gearBadge > 0 ? sys.gearBadge + " güncelleme bekliyor\n" : "") + "Wi-Fi, Bluetooth, pano, güncellemeler, parlaklık…"
+                mainText: sys.dl("Kontrol paneli", "Control panel")
+                subText: (sys.gearAlert ? sys.dl("Ağ bağlantısı yok\n", "No network connection\n") : "") + (sys.gearBadge > 0 ? sys.dl(sys.gearBadge + " güncelleme bekliyor\n", sys.gearBadge + (sys.gearBadge === 1 ? " update" : " updates") + " pending\n") : "") + sys.dl("Wi-Fi, Bluetooth, pano, güncellemeler, parlaklık…", "Wi-Fi, Bluetooth, clipboard, updates, brightness…")
                 active: !sys.gearOpen
                 MouseArea {
                     id: gearMouse

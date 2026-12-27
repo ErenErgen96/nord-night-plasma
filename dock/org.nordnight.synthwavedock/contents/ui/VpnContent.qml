@@ -1,9 +1,14 @@
 import QtQuick
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // VPN penceresi (sağ tık): Otomatik, favori sunucu, Kapat; altında ülkeler ve şehirleri.
 // Liste her açılışta Tailscale'den canlı okunur (TailscaleBackend.loadList).
 Island {
     id: vc
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property var backend: null         // TailscaleBackend
     property string retroFont: ""
@@ -67,7 +72,7 @@ Island {
         if (!co) return [];
         var out = [];
         if (co.code !== "" && co.cities.length > 1 && (fq === "" || co.whole))
-            out.push({ any: true, name: "En hızlısı", host: co.best, ids: [], online: true });
+            out.push({ any: true, name: dl("En hızlısı", "Fastest"), host: co.best, ids: [], online: true });
         return out.concat(co.cities);
     }
     onShownChanged: if (sel >= shown.length) sel = Math.max(0, shown.length - 1)
@@ -122,18 +127,18 @@ Island {
         text: {
             var b = vc.backend;
             if (!b) return "";
-            if (vc.busy === "connect") return "Bağlanıyor: " + b.busyTarget + "…";
-            if (vc.busy === "disconnect") return "Kapatılıyor…";
+            if (vc.busy === "connect") return dl("Bağlanıyor: ", "Connecting: ") + b.busyTarget + "…";
+            if (vc.busy === "disconnect") return dl("Kapatılıyor…", "Turning off…");
             if (b.error) return b.error;
-            if (vc.mode === "acik" && b.verify === "checking") return "Bağlandı, Mullvad doğrulanıyor…";
-            if (vc.mode === "acik" && b.verify === "fail") return "Mullvad testi geçmedi" + (b.cityName ? " (" + b.cityName + ")" : "") + ". Başka sunucu dene.";
-            if (vc.mode === "acik") return "Bağlı: " + (b.cityName ? b.cityName + ", " + b.countryName : (b.exitIp || "exit node"));
-            if (vc.mode === "cevrimdisi") return "Seçili sunucu çevrimdışı" + (b.cityName ? " (" + b.cityName + ")" : "") + ". Başkasını seç.";
-            if (vc.mode === "giris") return "Tailscale'e giriş gerekiyor. Terminalde bir kez: tailscale up";
-            if (vc.mode === "hata") return "Tailscale servisine ulaşılamadı.";
-            if (vc.mode === "durgun") return "Kapalı · Tailscale de kapalı, bağlanınca açılır.";
-            if (vc.mode === "kapali") return "Kapalı · trafik gerçek IP'nden çıkıyor.";
-            return "Durum okunuyor…";
+            if (vc.mode === "acik" && b.verify === "checking") return dl("Bağlandı, Mullvad doğrulanıyor…", "Connected, verifying Mullvad…");
+            if (vc.mode === "acik" && b.verify === "fail") return dl("Mullvad testi geçmedi", "Mullvad check failed") + (b.cityName ? " (" + b.cityName + ")" : "") + dl(". Başka sunucu dene.", ". Try another server.");
+            if (vc.mode === "acik") return dl("Bağlı: ", "Connected: ") + (b.cityName ? b.cityName + ", " + b.countryName : (b.exitIp || "exit node"));
+            if (vc.mode === "cevrimdisi") return dl("Seçili sunucu çevrimdışı", "Selected server is offline") + (b.cityName ? " (" + b.cityName + ")" : "") + dl(". Başkasını seç.", ". Pick another.");
+            if (vc.mode === "giris") return dl("Tailscale'e giriş gerekiyor. Terminalde bir kez: tailscale up", "Tailscale needs a login. Run once in a terminal: tailscale up");
+            if (vc.mode === "hata") return dl("Tailscale servisine ulaşılamadı.", "Can't reach the Tailscale service.");
+            if (vc.mode === "durgun") return dl("Kapalı · Tailscale de kapalı, bağlanınca açılır.", "Off · Tailscale is off too, it starts when you connect.");
+            if (vc.mode === "kapali") return dl("Kapalı · trafik gerçek IP'nden çıkıyor.", "Off · traffic uses your real IP.");
+            return dl("Durum okunuyor…", "Reading status…");
         }
     }
 
@@ -144,12 +149,12 @@ Island {
         spacing: 8
         Repeater {
             model: vc.favoriteName !== "" ? [
-                { act: "auto", text: "Otomatik", glyph: vc.g.bolt, color: pal.cyan, on: false },
+                { act: "auto", text: dl("Otomatik", "Auto"), glyph: vc.g.bolt, color: pal.cyan, on: false },
                 { act: "fav", text: vc.favoriteName, glyph: vc.g.star, color: pal.gold, on: vc.favActive },
-                { act: "off", text: "Kapat", glyph: vc.g.off, color: pal.red, on: false }
+                { act: "off", text: dl("Kapat", "Turn off"), glyph: vc.g.off, color: pal.red, on: false }
             ] : [
-                { act: "auto", text: "Otomatik", glyph: vc.g.bolt, color: pal.cyan, on: false },
-                { act: "off", text: "Kapat", glyph: vc.g.off, color: pal.red, on: false }
+                { act: "auto", text: dl("Otomatik", "Auto"), glyph: vc.g.bolt, color: pal.cyan, on: false },
+                { act: "off", text: dl("Kapat", "Turn off"), glyph: vc.g.off, color: pal.red, on: false }
             ]
             delegate: Rectangle {
                 readonly property bool usable: vc.busy === "" && (modelData.act !== "off" || vc.mode === "acik" || vc.mode === "cevrimdisi")
@@ -228,7 +233,7 @@ Island {
             onTextChanged: vc.query = text
             Text {
                 visible: search.text === ""
-                text: "Ülke ya da şehir ara…"
+                text: dl("Ülke ya da şehir ara…", "Search country or city…")
                 color: vc.dim
                 font: search.font
             }
@@ -365,7 +370,7 @@ Island {
                 x: 34
                 width: parent.width - 40
                 anchors.verticalCenter: parent.verticalCenter
-                text: modelData.name + (modelData.online === false ? " (çevrimdışı)" : "")
+                text: modelData.name + (modelData.online === false ? dl(" (çevrimdışı)", " (offline)") : "")
                 color: parent.isCur ? (vc.mode === "acik" ? pal.green : pal.amber) : modelData.any ? pal.cyan : pal.text
                 font.pixelSize: 13
                 font.weight: modelData.any || parent.isCur ? Font.DemiBold : Font.Normal
@@ -392,12 +397,13 @@ Island {
         color: vc.dim
         font.pixelSize: 13
         text: !vc.backend ? ""
-            : vc.mode === "yok" ? "Tailscale kurulu değil."
-            : vc.backend.listLoading && vc.countries.length === 0 ? "Sunucular yükleniyor…"
+            : vc.mode === "yok" ? dl("Tailscale kurulu değil.", "Tailscale is not installed.")
+            : vc.backend.listLoading && vc.countries.length === 0 ? dl("Sunucular yükleniyor…", "Loading servers…")
             : vc.backend.listError !== "" ? vc.backend.listError
-            : vc.query !== "" ? "“" + vc.query + "” için sunucu yok."
-            : vc.mode === "durgun" ? "Tailscale kapalı olduğu için liste boş. Otomatik" + (vc.favoriteName !== "" ? " ya da " + vc.favoriteName : "") + " ile bağlanınca açılır."
-            : "Liste boş."
+            : vc.query !== "" ? dl("“" + vc.query + "” için sunucu yok.", "No servers for “" + vc.query + "”.")
+            : vc.mode === "durgun" ? dl("Tailscale kapalı olduğu için liste boş. Otomatik" + (vc.favoriteName !== "" ? " ya da " + vc.favoriteName : "") + " ile bağlanınca açılır.",
+                 "The list is empty because Tailscale is off. It fills in when you connect with Auto" + (vc.favoriteName !== "" ? " or " + vc.favoriteName : "") + ".")
+            : dl("Liste boş.", "The list is empty.")
     }
 
     Keys.onEscapePressed: vc.closeRequested()

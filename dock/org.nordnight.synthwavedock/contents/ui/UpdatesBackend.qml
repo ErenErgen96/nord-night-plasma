@@ -1,11 +1,14 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // v21: bekleyen güncellemeleri sayar (../code/guncelleme.sh). Hiçbir şey kurmaz.
 // Açılışta son sayımı önbellekten okur, ~90 sn sonra (önbellek eskiyse) yeniden sayar,
 // sonra her "interval" dakikada bir. Kontrol paneli açılınca 10 dakikadan eskiyse yine sayar.
 Item {
     id: up
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
     property int interval: 60          // dakika
     property var repo: []              // [{ name, old, ver }]
     property var aur: []
@@ -22,7 +25,7 @@ Item {
     readonly property string script: Qt.resolvedUrl("../code/guncelleme.sh").toString().replace(/^file:\/\//, "")
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     property int n: 0
-    function exec(tag, args) { src.connectSource("bash " + q(script) + " " + args + " #" + tag + (++n)); }
+    function exec(tag, args) { src.connectSource(Dil.env(ing) + "bash " + q(script) + " " + args + " #" + tag + (++n)); }
 
     function check() {
         if (checking || updating) return;

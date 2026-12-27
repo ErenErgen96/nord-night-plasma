@@ -10,6 +10,8 @@ KDE Plasma 6 için canlı bir duvar kağıdı ve ona uyan neon bir dock.
   ekolayzerli şu an çalan, tek tıkla VPN düğmesi (Tailscale exit node), retro saat, kontrol paneli ve
   müziğe dans eden timsah Kroko. Dört tema: Synthwave, Cam, Mono, Pastel.
 
+İkisi de Türkçe ve İngilizce; varsayılan olarak sistemin dilini izler, ayarlardaki **Dil** ile değişir.
+
 İkisi ayrı ayrı da çalışır; birlikte kurulunca sincap dock'un üstünde de koşar.
 
 ## Kurulum

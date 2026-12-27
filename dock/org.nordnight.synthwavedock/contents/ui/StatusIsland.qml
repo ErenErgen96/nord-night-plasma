@@ -1,10 +1,15 @@
 import QtQuick
 import QtQuick.Shapes
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // VPN göstergesi ve retro saat.
 Island {
     id: st
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property bool showVpn: true
     property bool showClock: true
@@ -23,7 +28,9 @@ Island {
     readonly property var days: ["PAZAR", "PAZARTESİ", "SALI", "ÇARŞAMBA", "PERŞEMBE", "CUMA", "CUMARTESİ"]
     readonly property var months: ["OCAK", "ŞUBAT", "MART", "NİSAN", "MAYIS", "HAZİRAN", "TEMMUZ", "AĞUSTOS", "EYLÜL", "EKİM", "KASIM", "ARALIK"]
     readonly property string hhmm: Qt.formatTime(now, "HH:mm")
-    readonly property string dateLine: days[now.getDay()] + " · " + now.getDate() + " " + months[now.getMonth()].substring(0, 3)
+    readonly property var daysEn: ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"]
+    readonly property var monthsEn: ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
+    readonly property string dateLine: (ing ? daysEn : days)[now.getDay()] + " · " + now.getDate() + " " + (ing ? monthsEn : months)[now.getMonth()].substring(0, 3)
     // ---------- Tailscale exit node ----------
     // tsMode: "" bilinmiyor, yok, hata, giris, durgun, kapali, acik, cevrimdisi
     property string tsMode: ""
@@ -40,7 +47,7 @@ Island {
     signal vpnMenu(Item item)
 
     readonly property bool useTs: tsMode !== "" && tsMode !== "yok"
-    function trUpper(s) { return String(s).replace(/i/g, "İ").replace(/ı/g, "I").toUpperCase(); }
+    function trUpper(s) { return ing ? String(s).toUpperCase() : String(s).replace(/i/g, "İ").replace(/ı/g, "I").toUpperCase(); }
     // ekranda gösterilecek tek durum: on, off, busy, warn, unknown
     readonly property bool verifying: tsMode === "acik" && tsVerify === "checking"
     readonly property string look: tsBusy !== "" || verifying ? "busy"
@@ -51,44 +58,45 @@ Island {
     readonly property color vpnColor: look === "on" ? pal.green : look === "off" ? pal.red
         : look === "busy" ? pal.cyan : look === "warn" ? pal.amber : pal.textDim
     readonly property string vpnLine: {
-        if (tsBusy === "connect") return "BAĞLANIYOR";
-        if (tsBusy === "disconnect") return "KAPATILIYOR";
-        if (verifying) return "DOĞRULANIYOR";
-        if (tsMode === "acik" && tsVerify === "fail") return "DOĞRULANAMADI";
-        if (tsMode === "acik") { var c = tsCity || tsVerifyCity; return c ? trUpper(c.replace(/,.*$/, "")) : "AÇIK"; }
-        if (vpnState === 1) return "AÇIK";
-        if (tsMode === "cevrimdisi") return "ÇEVRİMDIŞI";
-        if (tsMode === "giris") return "GİRİŞ";
-        if (tsMode === "hata") return "HATA";
-        if (look === "off") return "KAPALI";
+        if (tsBusy === "connect") return dl("BAĞLANIYOR", "CONNECTING");
+        if (tsBusy === "disconnect") return dl("KAPATILIYOR", "TURNING OFF");
+        if (verifying) return dl("DOĞRULANIYOR", "VERIFYING");
+        if (tsMode === "acik" && tsVerify === "fail") return dl("DOĞRULANAMADI", "UNVERIFIED");
+        if (tsMode === "acik") { var c = tsCity || tsVerifyCity; return c ? trUpper(c.replace(/,.*$/, "")) : dl("AÇIK", "ON"); }
+        if (vpnState === 1) return dl("AÇIK", "ON");
+        if (tsMode === "cevrimdisi") return dl("ÇEVRİMDIŞI", "OFFLINE");
+        if (tsMode === "giris") return dl("GİRİŞ", "LOGIN");
+        if (tsMode === "hata") return dl("HATA", "ERROR");
+        if (look === "off") return dl("KAPALI", "OFF");
         return "…";
     }
     readonly property string tipMain: {
-        if (tsBusy === "connect") return "Bağlanıyor" + (tsTarget ? ": " + tsTarget : "") + "…";
-        if (tsBusy === "disconnect") return "VPN kapatılıyor…";
-        if (verifying) return "Bağlandı, Mullvad doğrulanıyor…";
-        if (tsMode === "acik" && tsVerify === "fail") return "Mullvad testi geçmedi" + (tsCity ? " · " + tsCity : "");
-        if (tsMode === "acik") return "VPN açık" + (tsCity ? " · " + tsCity + (tsCountry ? ", " + tsCountry : "") : "");
-        if (vpnState === 1) return "VPN açık";
-        if (tsMode === "cevrimdisi") return "Seçili sunucu çevrimdışı" + (tsCity ? " (" + tsCity + ")" : "");
-        if (tsMode === "giris") return "Tailscale'e giriş gerekiyor";
-        if (tsMode === "hata") return "Tailscale servisine ulaşılamadı";
-        if (look === "off") return "VPN kapalı";
-        return "VPN durumu bilinmiyor";
+        if (tsBusy === "connect") return dl("Bağlanıyor", "Connecting") + (tsTarget ? ": " + tsTarget : "") + "…";
+        if (tsBusy === "disconnect") return dl("VPN kapatılıyor…", "Turning off VPN…");
+        if (verifying) return dl("Bağlandı, Mullvad doğrulanıyor…", "Connected, verifying Mullvad…");
+        if (tsMode === "acik" && tsVerify === "fail") return dl("Mullvad testi geçmedi", "Mullvad check failed") + (tsCity ? " · " + tsCity : "");
+        if (tsMode === "acik") return dl("VPN açık", "VPN on") + (tsCity ? " · " + tsCity + (tsCountry ? ", " + tsCountry : "") : "");
+        if (vpnState === 1) return dl("VPN açık", "VPN on");
+        if (tsMode === "cevrimdisi") return dl("Seçili sunucu çevrimdışı", "Selected server is offline") + (tsCity ? " (" + tsCity + ")" : "");
+        if (tsMode === "giris") return dl("Tailscale'e giriş gerekiyor", "Tailscale needs a login");
+        if (tsMode === "hata") return dl("Tailscale servisine ulaşılamadı", "Can't reach the Tailscale service");
+        if (look === "off") return dl("VPN kapalı", "VPN off");
+        return dl("VPN durumu bilinmiyor", "VPN status unknown");
     }
     readonly property string tipSub: {
         var lines = [];
         if (tsError) lines.push(tsError);
-        if (verifying) lines.push("am.i.mullvad.net'e soruluyor; geçince şehir görünür.");
-        else if (tsMode === "acik" && tsVerify === "fail") lines.push("Tailscale bağlı diyor ama Mullvad trafiği görmüyor. Birkaç saniye bekle ya da başka sunucu seç.");
-        else if (tsMode === "acik" && tsVerify === "ok") lines.push("Doğrulandı: trafik Mullvad üzerinden çıkıyor" + (tsVerifyCity ? " (" + tsVerifyCity + ")" : "") + ".");
-        else if (tsMode === "acik") lines.push("Trafik Mullvad üzerinden çıkıyor.");
-        else if (tsMode === "cevrimdisi") lines.push("İnternet bu sunucuya takılmış olabilir. Tıkla: başka sunucuya geç.");
-        else if (tsMode === "giris") lines.push("Terminalde bir kez: tailscale up");
+        if (verifying) lines.push(dl("am.i.mullvad.net'e soruluyor; geçince şehir görünür.", "Asking am.i.mullvad.net; the city shows once it passes."));
+        else if (tsMode === "acik" && tsVerify === "fail") lines.push(dl("Tailscale bağlı diyor ama Mullvad trafiği görmüyor. Birkaç saniye bekle ya da başka sunucu seç.", "Tailscale says connected, but Mullvad doesn't see the traffic. Wait a few seconds or pick another server."));
+        else if (tsMode === "acik" && tsVerify === "ok") lines.push(dl("Doğrulandı: trafik Mullvad üzerinden çıkıyor", "Verified: traffic exits through Mullvad") + (tsVerifyCity ? " (" + tsVerifyCity + ")" : "") + ".");
+        else if (tsMode === "acik") lines.push(dl("Trafik Mullvad üzerinden çıkıyor.", "Traffic exits through Mullvad."));
+        else if (tsMode === "cevrimdisi") lines.push(dl("İnternet bu sunucuya takılmış olabilir. Tıkla: başka sunucuya geç.", "Internet may be stuck on this server. Click: switch to another server."));
+        else if (tsMode === "giris") lines.push(dl("Terminalde bir kez: ", "Run once in a terminal: ") + "tailscale up");
         else if (tsMode === "hata") lines.push("sudo systemctl enable --now tailscaled");
-        else if (look === "off") lines.push("Trafik gerçek IP'nden çıkıyor.");
+        else if (look === "off") lines.push(dl("Trafik gerçek IP'nden çıkıyor.", "Traffic uses your real IP."));
         if (useTs)
-            lines.push((tsMode === "acik" ? "Tıkla: kapat" : "Tıkla: otomatik bağlan") + " · Sağ tık: ülke seç" + (favoriteName !== "" ? " · Orta tık: " + favoriteName : ""));
+            lines.push((tsMode === "acik" ? dl("Tıkla: kapat", "Click: turn off") : dl("Tıkla: otomatik bağlan", "Click: auto connect"))
+                + dl(" · Sağ tık: ülke seç", " · Right-click: pick country") + (favoriteName !== "" ? dl(" · Orta tık: ", " · Middle-click: ") + favoriteName : ""));
         return lines.join("\n");
     }
 
@@ -198,7 +206,7 @@ Island {
             width: clockCol.width
             height: st.h
             mainText: st.hhmm
-            subText: Qt.formatDate(st.now, Qt.locale("tr_TR"), "d MMMM yyyy, dddd")
+            subText: Qt.formatDate(st.now, Qt.locale(ing ? "en_US" : "tr_TR"), "d MMMM yyyy, dddd")
 
             Column {
                 id: clockCol

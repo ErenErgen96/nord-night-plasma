@@ -1,12 +1,16 @@
 import QtQuick
 import QtQuick.Effects
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // v21: kontrol panelinin PANO sayfası. Plasma'nın kendi pano geçmişini gösterir
 // (../code/pano.sh, Meta+V ile gördüğün liste). Tıkla: o kayıt tekrar panoya kopyalanır.
 // Yalnız panel açılınca ve bu sayfaya girince okunur; arkada hiçbir şey çalışmaz.
 Item {
     id: page
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
     property string retroFont: ""
     property bool active: false          // sayfa görünür
     signal back()
@@ -35,7 +39,7 @@ Item {
     readonly property string script: Qt.resolvedUrl("../code/pano.sh").toString().replace(/^file:\/\//, "")
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     property int n: 0
-    function exec(tag, args) { src.connectSource("bash " + q(script) + " " + args + " #" + tag + (++n)); }
+    function exec(tag, args) { src.connectSource(Dil.env(ing) + "bash " + q(script) + " " + args + " #" + tag + (++n)); }
     function refresh() {
         if (loading) return;
         loading = true;
@@ -46,7 +50,7 @@ Item {
         copiedId = key;
         if (it.uuid) exec("copy", "kopyala " + q(it.uuid));
         else if (it.full) exec("copy", "metin " + q(it.full));
-        else { copiedId = ""; err = "Bu kayıt buradan kopyalanamıyor, Plasma panosunu kullan."; return; }
+        else { copiedId = ""; err = dl("Bu kayıt buradan kopyalanamıyor, Plasma panosunu kullan.", "This item can't be copied from here; use the Plasma clipboard."); return; }
         copiedTimer.restart();
     }
     function copyText(t) { exec("copy", "metin " + q(t)); }
@@ -63,11 +67,11 @@ Item {
     function ago(sec) {
         if (!sec) return "";
         var d = Math.max(0, Date.now() / 1000 - sec);
-        if (d < 60) return "az önce";
-        if (d < 3600) return Math.floor(d / 60) + " dk önce";
-        if (d < 86400) return Math.floor(d / 3600) + " sa önce";
-        if (d < 172800) return "dün";
-        return Math.floor(d / 86400) + " gün önce";
+        if (d < 60) return dl("az önce", "just now");
+        if (d < 3600) return dl(Math.floor(d / 60) + " dk önce", Math.floor(d / 60) + " min ago");
+        if (d < 86400) return dl(Math.floor(d / 3600) + " sa önce", Math.floor(d / 3600) + " h ago");
+        if (d < 172800) return dl("dün", "yesterday");
+        return dl(Math.floor(d / 86400) + " gün önce", Math.floor(d / 86400) + " days ago");
     }
     function textKind(t) {
         var s = String(t).trim();
@@ -85,20 +89,20 @@ Item {
     function kindOf(it) { return it.kind === "text" ? textKind(it.text) : it.kind; }
     function title(it) {
         var k = kindOf(it);
-        if (k === "image") return "Görüntü";
+        if (k === "image") return dl("Görüntü", "Image");
         if (k === "url") {
             var c = String(it.text).trim().split(/\s+/).length;
             return fileName(it.text) + (c > 1 ? "  +" + (c - 1) : "");
         }
-        if (k === "other") return it.text || "Metin olmayan kayıt";
+        if (k === "other") return it.text || dl("Metin olmayan kayıt", "Non-text item");
         return String(it.text).trim();
     }
     function subLine(it) {
         var k = kindOf(it);
-        var label = k === "image" ? "Resim" : k === "url" ? "Dosya" : k === "link" ? "Bağlantı" : k === "cmd" ? "Komut" : k === "other" ? "Diğer" : "Metin";
+        var label = k === "image" ? dl("Resim", "Image") : k === "url" ? dl("Dosya", "File") : k === "link" ? dl("Bağlantı", "Link") : k === "cmd" ? dl("Komut", "Command") : k === "other" ? dl("Diğer", "Other") : dl("Metin", "Text");
         var parts = [label];
         if (it.used) parts.push(ago(it.used));
-        if ((k === "text" || k === "cmd") && it.len > 60) parts.push(it.len >= 1000 ? (it.len / 1000).toFixed(1).replace(".", ",") + " bin karakter" : it.len + " karakter");
+        if ((k === "text" || k === "cmd") && it.len > 60) parts.push(it.len >= 1000 ? dl((it.len / 1000).toFixed(1).replace(".", ",") + " bin karakter", (it.len / 1000).toFixed(1) + "k chars") : dl(it.len + " karakter", it.len + " chars"));
         return parts.join(" · ");
     }
     function accentOf(k) {
@@ -143,10 +147,10 @@ Item {
                                 if (s === "") continue;
                                 var img = s.indexOf("▨ ") === 0;
                                 list.push({ uuid: "", kind: img ? "other" : "text", star: false, used: 0, img: "",
-                                            len: s.length, text: img ? "Görüntü " + s.slice(2) : s.replace(/\s+/g, " ").slice(0, 240),
+                                            len: s.length, text: img ? page.dl("Görüntü ", "Image ") + s.slice(2) : s.replace(/\s+/g, " ").slice(0, 240),
                                             full: img ? "" : s, idx: list.length });
                             }
-                        } catch (e) { why = "Pano listesi okunamadı."; }
+                        } catch (e) { why = page.dl("Pano listesi okunamadı.", "Couldn't read the clipboard list."); }
                     } else if (f[0] === "X") why = f.slice(1).join("|");
                 }
                 page.items = list;
@@ -158,13 +162,13 @@ Item {
                 var p = lines[0].split("|");
                 if (p[0] !== "OK") {
                     page.copiedId = "";
-                    page.err = p.slice(1).join("|") || "Kopyalanamadı.";
+                    page.err = p.slice(1).join("|") || page.dl("Kopyalanamadı.", "Couldn't copy.");
                 } else {
                     refreshLater.restart();
                 }
             } else if (tag === "clear") {
                 page.confirmClear = false;
-                if (lines[0].indexOf("OK") !== 0) page.err = lines[0].split("|").slice(1).join("|") || "Temizlenemedi.";
+                if (lines[0].indexOf("OK") !== 0) page.err = lines[0].split("|").slice(1).join("|") || page.dl("Temizlenemedi.", "Couldn't clear.");
                 page.refresh();
             }
         }
@@ -177,7 +181,7 @@ Item {
     BackButton { x: 12; y: 16; onClicked: page.back() }
     Text {
         x: 52; y: 18
-        text: "PANO"
+        text: dl("PANO", "CLIPBOARD")
         color: pal.cyan
         font.family: page.retroFont
         font.weight: pal.weight
@@ -187,9 +191,10 @@ Item {
     Text {
         x: 52; y: 40
         width: page.width - 52 - 20
-        text: page.loading && !page.loaded ? "Okunuyor…"
-            : page.items.length === 0 ? "Geçmiş boş"
-            : page.items.length + " kayıt · tıkla, tekrar panoya kopyalansın"
+        text: page.loading && !page.loaded ? dl("Okunuyor…", "Loading…")
+            : page.items.length === 0 ? dl("Geçmiş boş", "History is empty")
+            : dl(page.items.length + " kayıt · tıkla, tekrar panoya kopyalansın",
+                page.items.length + (page.items.length === 1 ? " item" : " items") + " · click to copy it again")
         color: pal.textDim
         font.pixelSize: 12
         elide: Text.ElideRight
@@ -223,7 +228,7 @@ Item {
             }
             Text {
                 visible: searchInput.text === ""
-                text: "Geçmişte ara…  (Enter: ilk sonucu kopyala)"
+                text: dl("Geçmişte ara…  (Enter: ilk sonucu kopyala)", "Search history…  (Enter: copy first result)")
                 color: pal.a(pal.textDim, 0.7)
                 font.pixelSize: 12
                 anchors.verticalCenter: parent.verticalCenter
@@ -324,7 +329,7 @@ Item {
                     spacing: 6
                     Text {
                         visible: row.current
-                        text: "ŞU AN"
+                        text: dl("ŞU AN", "NOW")
                         color: pal.cyan
                         font.pixelSize: 9
                         font.bold: true
@@ -363,7 +368,7 @@ Item {
                     spacing: 5
                     NeonGlyph { visible: row.done; width: 12; height: 12; color: pal.green; path: page.glyphs.check; anchors.verticalCenter: parent.verticalCenter }
                     Text {
-                        text: row.done ? "Kopyalandı" : "Kopyala"
+                        text: row.done ? dl("Kopyalandı", "Copied") : dl("Kopyala", "Copy")
                         color: row.done ? pal.green : pal.text
                         font.pixelSize: 11
                         font.weight: Font.DemiBold
@@ -385,8 +390,8 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: page.reason !== "" ? page.reason
-                : page.filter !== "" ? "“" + page.filter + "” geçmişte yok."
-                : "Henüz kopyaladığın bir şey yok. Bir şey kopyala, burada belirsin."
+                : page.filter !== "" ? dl("“" + page.filter + "” geçmişte yok.", "No “" + page.filter + "” in history.")
+                : dl("Henüz kopyaladığın bir şey yok. Bir şey kopyala, burada belirsin.", "Nothing copied yet. Copy something and it shows up here.")
             color: page.reason !== "" ? pal.amber : pal.textDim
             font.pixelSize: 13
         }
@@ -397,7 +402,7 @@ Item {
         x: 18
         width: page.width - 36
         y: footer.y - height - 4
-        text: page.err !== "" ? page.err : "Pano veritabanı okunamadı, yalnız metinler gösteriliyor."
+        text: page.err !== "" ? page.err : dl("Pano veritabanı okunamadı, yalnız metinler gösteriliyor.", "Couldn't read the clipboard database; showing text only.")
         color: pal.amber
         font.pixelSize: 11
         wrapMode: Text.WordWrap
@@ -409,7 +414,7 @@ Item {
         y: page.height - height - 14
         spacing: 10
         PillButton {
-            text: page.confirmClear ? "Emin misin? Tekrar tıkla" : "Geçmişi temizle"
+            text: page.confirmClear ? dl("Emin misin? Tekrar tıkla", "Sure? Click again") : dl("Geçmişi temizle", "Clear history")
             enabled: page.items.length > 0
             onClicked: {
                 if (!page.confirmClear) { page.confirmClear = true; confirmTimer.restart(); return; }
@@ -417,7 +422,7 @@ Item {
             }
         }
         PillButton {
-            text: "Plasma panosu"
+            text: dl("Plasma panosu", "Plasma clipboard")
             onClicked: { page.closeRequested(); page.exec("menu", "menu"); }
         }
     }

@@ -1,11 +1,17 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
 import "AppList.js" as AppList
+import "Dil.js" as Dil
 
 // Uygulama listesi: .desktop dosyalarını küçük bir betikle (../code/apps.sh) okur.
 // Plasma'nın iç modüllerine bağlı değil; kategori bilgisi de buradan gelir.
 Item {
     id: be
+
+    // v23: dil. apps.sh uygulama adlarını bu dile göre seçer; dil değişince liste tazelenir.
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    onIngChanged: refresh()
 
     property var apps: []          // [{ name, icon, key, cat, extra, path }]
     property bool ready: false
@@ -23,7 +29,7 @@ Item {
 
     property int n: 0
     function refresh() {
-        src.connectSource("sh " + q(be.script) + " #" + (++be.n));
+        src.connectSource(Dil.env(be.ing) + "sh " + q(be.script) + " #" + (++be.n));
     }
     // menü her açıldığında çağrılır; bir dakikadan eskiyse listeyi tazeler
     function refreshIfOld() {

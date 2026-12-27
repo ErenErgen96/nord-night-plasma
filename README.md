@@ -9,7 +9,7 @@ A living wallpaper and a matching neon dock for KDE Plasma 6.
   whole cast of animals drops by now and then.
 - **Synthwave Dock** (`dock/`): a panel widget with floating neon islands: apps, now playing with a
   music-reactive equalizer, a one-click VPN button (Tailscale exit nodes), a retro clock, a control
-  panel and Kroko, a crocodile that dances to your music. Four themes: Synthwave, Cam (glass), Mono, Pastel.
+  panel and Kroko, a crocodile that dances to your music. Four themes: Synthwave, Glass, Mono, Pastel.
 
 Each works on its own; together the squirrel can run across the dock.
 
@@ -83,7 +83,7 @@ city of your system time zone is used.
   light, microphone, screenshots, clipboard history and pending system updates (Arch-based systems;
   it only counts them, **Update** opens Konsole and you type the password yourself).
 - Screenshot button: click for the full screen, middle click for a region, right click opens the folder.
-- The dock's labels are in Turkish for now.
+- **Language**: English or Turkish (follows the system by default; right click > Configure > Language).
 
 ## Optional parts
 

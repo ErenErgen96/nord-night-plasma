@@ -1,11 +1,16 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Wi-Fi penceresi: çevredeki ağlar, bağlan / bağlantıyı kes, Wi-Fi aç/kapat.
 // NetworkManager'ın kendi komut satırı aracı nmcli ile çalışır. Şifre gereken yeni bir ağda
 // NetworkManager, Plasma'nın şifre penceresini kendisi açar; şifre buradan geçmez.
 Island {
     id: net
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property bool wiredConnected: false
     property string retroFont: ""
@@ -126,8 +131,8 @@ Island {
                 } else {
                     // boş ya da hatalı çıktıda eldeki listeyi silme, nedenini göster
                     var e = err.trim().split("\n")[0];
-                    net.lastError = e !== "" ? e : code !== 0 ? "nmcli çıkış kodu " + code
-                        : out.trim() === "" ? "nmcli boş döndü" : "çıktı çözülemedi: " + out.trim().split("\n")[0].slice(0, 60);
+                    net.lastError = e !== "" ? e : code !== 0 ? net.dl("nmcli çıkış kodu ", "nmcli exit code ") + code
+                        : out.trim() === "" ? net.dl("nmcli boş döndü", "nmcli returned nothing") : net.dl("çıktı çözülemedi: ", "couldn't parse output: ") + out.trim().split("\n")[0].slice(0, 60);
                 }
                 net.scanning = false;
             } else if (tag === "radio") {
@@ -137,7 +142,8 @@ Island {
                 delayed2.restart();
             } else if (tag === "up" || tag === "down") {
                 if (code !== 0 && tag === "up")
-                    net.message = "“" + net.busySsid + "” ağına bağlanamadım. Şifre penceresi çıkmadıysa ağ ayarlarından dene.";
+                    net.message = net.dl("“" + net.busySsid + "” ağına bağlanamadım. Şifre penceresi çıkmadıysa ağ ayarlarından dene.",
+                                        "Couldn't connect to “" + net.busySsid + "”. If no password prompt appeared, try Network Settings.");
                 net.busySsid = "";
                 net.loadList();
             } else if (tag === "toggle") {
@@ -160,7 +166,7 @@ Island {
     }
     Text {
         x: net.embedded ? 52 : 20; y: 18
-        text: "AĞLAR"
+        text: dl("AĞLAR", "NETWORKS")
         color: pal.cyan
         font.family: net.retroFont
         font.weight: pal.weight
@@ -169,9 +175,10 @@ Island {
     }
     Text {
         x: net.embedded ? 52 : 20; y: 40
-        text: net.noTool ? "nmcli bulunamadı" : !net.wifiOn ? "Wi-Fi kapalı"
-            : net.scanning && net.networks.length === 0 ? "Ağlar aranıyor…"
-            : net.wiredConnected ? "Kablolu bağlantı açık" : net.networks.length + " ağ görünüyor"
+        text: net.noTool ? dl("nmcli bulunamadı", "nmcli not found") : !net.wifiOn ? dl("Wi-Fi kapalı", "Wi-Fi is off")
+            : net.scanning && net.networks.length === 0 ? dl("Ağlar aranıyor…", "Searching for networks…")
+            : net.wiredConnected ? dl("Kablolu bağlantı açık", "Wired connection active")
+            : dl(net.networks.length + " ağ görünüyor", net.networks.length + (net.networks.length === 1 ? " network" : " networks") + " found")
         color: pal.textDim
         font.pixelSize: 12
     }
@@ -263,7 +270,7 @@ Island {
                 }
                 Text {
                     visible: modelData.active || row.busy
-                    text: row.busy ? (modelData.active ? "Kesiliyor…" : "Bağlanıyor…") : "Bağlı"
+                    text: row.busy ? (modelData.active ? dl("Kesiliyor…", "Disconnecting…") : dl("Bağlanıyor…", "Connecting…")) : dl("Bağlı", "Connected")
                     color: row.busy ? pal.amber : pal.green
                     font.pixelSize: 11
                 }
@@ -274,7 +281,7 @@ Island {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 visible: rowMouse.containsMouse && !row.busy
-                text: modelData.active ? "Kes" : "Bağlan"
+                text: modelData.active ? dl("Kes", "Disconnect") : dl("Bağlan", "Connect")
                 color: modelData.active ? pal.hotPink : pal.cyan
                 font.pixelSize: 12
                 font.bold: true
@@ -294,10 +301,11 @@ Island {
             visible: netList.count === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: net.noTool ? "Ağ listesi için NetworkManager'ın nmcli aracı gerekiyor. Ağ ayarlarından bağlanabilirsin."
-                : !net.wifiOn ? "Wi-Fi kapalı. Sağ üstteki anahtarla aç."
-                : net.lastError !== "" && !net.scanning ? "Ağ listesi okunamadı:\n" + net.lastError
-                : "Ağlar aranıyor…"
+            text: net.noTool ? dl("Ağ listesi için NetworkManager'ın nmcli aracı gerekiyor. Ağ ayarlarından bağlanabilirsin.",
+                                  "The network list needs NetworkManager's nmcli tool. You can connect from Network Settings.")
+                : !net.wifiOn ? dl("Wi-Fi kapalı. Sağ üstteki anahtarla aç.", "Wi-Fi is off. Turn it on with the switch at the top right.")
+                : net.lastError !== "" && !net.scanning ? dl("Ağ listesi okunamadı:\n", "Couldn't read the network list:\n") + net.lastError
+                : dl("Ağlar aranıyor…", "Searching for networks…")
             color: pal.textDim
             font.pixelSize: 13
         }
@@ -331,7 +339,7 @@ Island {
             Text {
                 id: settingsText
                 anchors.centerIn: parent
-                text: "Ağ ayarları"
+                text: dl("Ağ ayarları", "Network Settings")
                 color: pal.text
                 font.pixelSize: 13
             }

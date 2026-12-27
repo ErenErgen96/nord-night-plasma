@@ -5,6 +5,9 @@
 #   ekran.sh alan    alan seç (Esc: vazgeç)
 #   ekran.sh klasor  görüntülerin kaydedildiği klasörü aç
 # Çıktının son satırı: OK|dosya|pano  ·  IPTAL  ·  HATA|neden
+# v23: dil. QML DOCK_DIL=en|tr verir; yoksa sistemin diline bakar.
+case "${DOCK_DIL:-}" in en|tr) ;; *) case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in tr*) DOCK_DIL=tr ;; *) DOCK_DIL=en ;; esac ;; esac
+t() { if [ "$DOCK_DIL" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 have() { command -v "$1" >/dev/null 2>&1; }
 mode="${1:-tam}"   # v19: kip en basta alinir (asagidaki set -- $1'i eziyordu)
 
@@ -37,11 +40,11 @@ fi
 case "$mode" in
     tam)  flag=-f ;;
     alan) flag=-r ;;
-    *)    echo "HATA|bilinmeyen kip: $mode"; exit 0 ;;
+    *)    echo "HATA|$(t "bilinmeyen kip: $mode" "unknown mode: $mode")"; exit 0 ;;
 esac
 
-have spectacle || { echo "HATA|Spectacle kurulu değil (sudo pacman -S spectacle)"; exit 0; }
-mkdir -p "$dir" 2>/dev/null || { echo "HATA|klasör açılamadı: $dir"; exit 0; }
+have spectacle || { echo "HATA|$(t 'Spectacle kurulu değil (sudo pacman -S spectacle)' 'Spectacle is not installed (sudo pacman -S spectacle)')"; exit 0; }
+mkdir -p "$dir" 2>/dev/null || { echo "HATA|$(t "klasör açılamadı: $dir" "couldn't create folder: $dir")"; exit 0; }
 
 base="Screenshot_$(date +%Y%m%d_%H%M%S)"
 f="$dir/$base.png"; i=1
@@ -69,5 +72,5 @@ if [ -s "$f" ]; then
 elif [ "$mode" = "alan" ]; then
     echo "IPTAL"
 else
-    echo "HATA|Spectacle görüntü kaydetmedi"
+    echo "HATA|$(t 'Spectacle görüntü kaydetmedi' "Spectacle didn't save a screenshot")"
 fi

@@ -1,9 +1,13 @@
 import QtQuick
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Kontrol panelinin Bluetooth sayfası: aç/kapat, eşleşmiş cihazlar (tıkla: bağlan / kes), pil yüzdesi.
 // Yeni cihaz eşleme Plasma'nın kendi sihirbazında yapılır (şifre/onay ekranı orada).
 Item {
     id: page
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
     property var backend: null        // BluetoothBackend
     property string retroFont: ""
     signal back()
@@ -29,8 +33,10 @@ Item {
     }
     Text {
         x: 52; y: 40
-        text: !page.present ? "Bluetooth adaptörü bulunamadı" : !page.on ? "Kapalı"
-            : page.backend.connectedCount > 0 ? page.backend.connectedCount + " cihaz bağlı" : "Açık, bağlı cihaz yok"
+        text: !page.present ? dl("Bluetooth adaptörü bulunamadı", "No Bluetooth adapter found") : !page.on ? dl("Kapalı", "Off")
+            : page.backend.connectedCount > 0
+                ? dl(page.backend.connectedCount + " cihaz bağlı", page.backend.connectedCount + (page.backend.connectedCount === 1 ? " device" : " devices") + " connected")
+                : dl("Açık, bağlı cihaz yok", "On, no devices connected")
         color: pal.textDim
         font.pixelSize: 12
     }
@@ -99,8 +105,9 @@ Item {
                 }
                 Text {
                     visible: modelData.connected || row.isBusy || modelData.battery >= 0
-                    text: row.isBusy ? (modelData.connected ? "Kesiliyor…" : "Bağlanıyor…")
-                        : (modelData.connected ? "Bağlı" : "Eşleşmiş") + (modelData.battery >= 0 ? " · pil %" + modelData.battery : "")
+                    text: row.isBusy ? (modelData.connected ? dl("Kesiliyor…", "Disconnecting…") : dl("Bağlanıyor…", "Connecting…"))
+                        : (modelData.connected ? dl("Bağlı", "Connected") : dl("Eşleşmiş", "Paired"))
+                          + (modelData.battery >= 0 ? dl(" · pil %" + modelData.battery, " · battery " + modelData.battery + "%") : "")
                     color: row.isBusy ? pal.amber : modelData.connected ? pal.green : pal.textDim
                     font.pixelSize: 11
                 }
@@ -111,7 +118,7 @@ Item {
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
                 visible: rowMouse.containsMouse && !row.isBusy
-                text: modelData.connected ? "Kes" : "Bağlan"
+                text: modelData.connected ? dl("Kes", "Disconnect") : dl("Bağlan", "Connect")
                 color: modelData.connected ? pal.hotPink : pal.cyan
                 font.pixelSize: 12
                 font.bold: true
@@ -131,9 +138,9 @@ Item {
             visible: devList.count === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: !page.present ? "Bilgisayarda Bluetooth görünmüyor ya da bluetooth servisi kapalı."
-                : !page.on ? "Bluetooth kapalı. Sağ üstteki anahtarla aç."
-                : "Eşleşmiş cihaz yok. Aşağıdan yeni cihaz eşleyebilirsin."
+            text: !page.present ? dl("Bilgisayarda Bluetooth görünmüyor ya da bluetooth servisi kapalı.", "No Bluetooth found on this computer, or the bluetooth service is off.")
+                : !page.on ? dl("Bluetooth kapalı. Sağ üstteki anahtarla aç.", "Bluetooth is off. Turn it on with the switch at the top right.")
+                : dl("Eşleşmiş cihaz yok. Aşağıdan yeni cihaz eşleyebilirsin.", "No paired devices. You can pair a new one below.")
             color: pal.textDim
             font.pixelSize: 13
         }
@@ -144,7 +151,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: page.height - height - 14
         spacing: 10
-        PillButton { text: "Yeni cihaz eşle"; enabled: page.on; onClicked: page.pairNew() }
-        PillButton { text: "Bluetooth ayarları"; onClicked: page.openSettings() }
+        PillButton { text: dl("Yeni cihaz eşle", "Pair new device"); enabled: page.on; onClicked: page.pairNew() }
+        PillButton { text: dl("Bluetooth ayarları", "Bluetooth Settings"); onClicked: page.openSettings() }
     }
 }

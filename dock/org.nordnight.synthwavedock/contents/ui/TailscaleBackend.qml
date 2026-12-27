@@ -1,5 +1,7 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Tailscale exit node (Mullvad eklentisi dahil): durum, sunucu listesi, bağlan / kapat.
 // Komutları ../code/vpn.sh çalıştırır; sudo istemez (tailscale set --operator=$USER yapılmış olmalı).
@@ -7,6 +9,11 @@ import org.kde.plasma.plasma5support as P5Support
 // Bağlanırken kısa süre saniyede bir; sunucu listesi yalnız menü açılınca ya da gerekince okunur.
 Item {
     id: ts
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
+    // v23: dil değişince ülke/şehir adları yeni dilde yeniden kurulsun
+    onIngChanged: { listAt = 0; if (countries.length > 0) loadList(true); }
 
     property bool active: true
     property int interval: 10              // sn
@@ -76,7 +83,7 @@ Item {
         if (!tx) { try { j = JSON.parse(out); } catch (e) { j = null; } }
         if (j && j.mullvad_exit_ip === true) {
             verify = "ok";
-            verifyCity = cityTr(String(j.city || ""));
+            verifyCity = cityTr(String(j.city || ""));   // İngilizcede olduğu gibi
             verifyIp = String(j.ip || "");
             return;
         }
@@ -109,7 +116,7 @@ Item {
     readonly property string script: Qt.resolvedUrl("../code/vpn.sh").toString().replace(/^file:\/\//, "")
     property int n: 0
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-    function helper(tag, args) { src.connectSource("bash " + q(script) + " " + args + " #" + tag + (++ts.n)); }
+    function helper(tag, args) { src.connectSource(Dil.env(ts.ing) + "bash " + q(script) + " " + args + " #" + tag + (++ts.n)); }
 
     function refresh() { if (ts.active) helper("durum", "durum"); }
     function loadList(force) {
@@ -123,10 +130,10 @@ Item {
     function toggle() {
         if (busy !== "") return;
         if (mode === "acik") disconnect();
-        else connectTo("auto", "Otomatik");
+        else connectTo("auto", dl("Otomatik", "Auto"));
     }
-    function connectAuto() { connectTo("auto", "Otomatik"); }
-    function connectFavorite() { if (!favorite) { connectAuto(); return; } connectTo(favorite, labelOfHost(favorite) || "Favori"); }
+    function connectAuto() { connectTo("auto", dl("Otomatik", "Auto")); }
+    function connectFavorite() { if (!favorite) { connectAuto(); return; } connectTo(favorite, labelOfHost(favorite) || dl("Favori", "Favorite")); }
     function connectTo(host, label) {
         if (busy !== "" || mode === "yok") return;
         error = ""; errorDetail = "";
@@ -152,11 +159,14 @@ Item {
         for (var id in byId)
             if (byId[id].host.toLowerCase() === h) return byId[id].city;
         var m = h.match(/^[a-z]{2}-([a-z]{3})-/);
-        if (m && cityCodes[m[1]]) return cityCodes[m[1]];
+        var codes = ing ? cityCodesEn : cityCodes;
+        if (m && codes[m[1]]) return codes[m[1]];
         return "";
     }
     readonly property var cityCodes: ({ fra: "Frankfurt", ber: "Berlin", dus: "Düsseldorf", ams: "Amsterdam",
         ist: "İstanbul", lon: "Londra", par: "Paris", sto: "Stokholm", zrh: "Zürih", vie: "Viyana" })
+    readonly property var cityCodesEn: ({ fra: "Frankfurt", ber: "Berlin", dus: "Dusseldorf", ams: "Amsterdam",
+        ist: "Istanbul", lon: "London", par: "Paris", sto: "Stockholm", zrh: "Zurich", vie: "Vienna" })
 
     // ---------- Türkçe adlar ----------
     readonly property var trCountry: ({
@@ -181,7 +191,7 @@ Item {
         "Jakarta": "Cakarta", "Manila": "Manila", "Lagos": "Lagos", "Tokyo": "Tokyo", "Osaka": "Osaka",
         "Washington DC": "Washington DC", "Tel Aviv": "Tel Aviv"
     })
-    function cityTr(c) { return trCity[c] || c; }
+    function cityTr(c) { return ing ? c : (trCity[c] || c); }   // İngilizcede tailscale'in adı aynen
 
     // tailscale status --json (tam ya da jq ile küçültülmüş) -> ülke / şehir ağacı
     function buildList(st) {
@@ -194,7 +204,7 @@ Item {
             var host = String(p.DNSName || p.HostName || "").replace(/\.$/, "");
             var ip = (p.TailscaleIPs && p.TailscaleIPs.length) ? String(p.TailscaleIPs[0]) : "";
             var code = loc.CountryCode || "";
-            var cname = code ? (trCountry[code] || loc.Country || code) : "Kendi cihazların";
+            var cname = code ? ((ing ? "" : trCountry[code]) || loc.Country || code) : dl("Kendi cihazların", "Your devices");
             var city = loc.City ? cityTr(loc.City) : (p.HostName || host);
             var g = groups[code] || (groups[code] = { code: code, name: cname, en: loc.Country || "", cities: {}, peers: [] });
             var cityKey = loc.CityCode || loc.City || host;
@@ -218,12 +228,12 @@ Item {
                 cities.push({ name: cc.name, en: cc.en, host: b ? b.host : "", online: b ? b.online : false,
                               ids: cc.peers.map(x => x.id) });
             }
-            cities.sort((a, b) => a.name.localeCompare(b.name, "tr"));
+            cities.sort((a, b) => a.name.localeCompare(b.name, ing ? "en" : "tr"));
             var gb = bestOf(gg.peers);
             out.push({ code: gg.code, name: gg.name, en: gg.en, cities: cities,
                        best: gb ? gb.host : "", ids: gg.peers.map(x => x.id) });
         }
-        out.sort((a, b) => (a.code === "" ? -1 : b.code === "" ? 1 : a.name.localeCompare(b.name, "tr")));
+        out.sort((a, b) => (a.code === "" ? -1 : b.code === "" ? 1 : a.name.localeCompare(b.name, ing ? "en" : "tr")));
         countries = out;
         byId = ids;
     }
@@ -243,13 +253,13 @@ Item {
     }
 
     function reason(kind, detail) {
-        if (kind === "yok") return "Tailscale kurulu değil.";
-        if (kind === "daemon") return "Tailscale servisine ulaşılamadı. sudo systemctl enable --now tailscaled";
-        if (kind === "giris") return "Tailscale'e giriş gerekiyor. Terminalde bir kez: tailscale up";
+        if (kind === "yok") return dl("Tailscale kurulu değil.", "Tailscale is not installed.");
+        if (kind === "daemon") return dl("Tailscale servisine ulaşılamadı.", "Can't reach the Tailscale service.") + " sudo systemctl enable --now tailscaled";
+        if (kind === "giris") return dl("Tailscale'e giriş gerekiyor. Terminalde bir kez: tailscale up", "Tailscale needs a login. Run once in a terminal: tailscale up");
         if (/access denied|permission|operator/i.test(detail))
-            return "İzin yok. Bir kez: sudo tailscale set --operator=$USER";
-        if (kind === "set") return "Sunucu değiştirilemedi.";
-        return "Tailscale komutu başarısız oldu.";
+            return dl("İzin yok. Bir kez: ", "Permission denied. Run once: ") + "sudo tailscale set --operator=$USER";
+        if (kind === "set") return dl("Sunucu değiştirilemedi.", "Couldn't switch server.");
+        return dl("Tailscale komutu başarısız oldu.", "Tailscale command failed.");
     }
 
     P5Support.DataSource {
@@ -278,13 +288,13 @@ Item {
                 var st = null;
                 try { st = JSON.parse(out); } catch (e) { st = null; }
                 if (!st) {
-                    if (tag === "liste") ts.listError = "Sunucu listesi okunamadı.";
+                    if (tag === "liste") ts.listError = ts.dl("Sunucu listesi okunamadı.", "Couldn't read the server list.");
                     return;
                 }
                 if (tag === "liste") {
                     ts.buildList(st);
                     ts.listError = ts.countries.length === 0 && st.BackendState === "Running"
-                        ? "Hiç exit node yok. Mullvad eklentisi Tailscale hesabında açık mı?" : "";
+                        ? ts.dl("Hiç exit node yok. Mullvad eklentisi Tailscale hesabında açık mı?", "No exit nodes. Is the Mullvad add-on enabled in your Tailscale account?") : "";
                     ts.listAt = Date.now();
                 }
                 ts.applyStatus(st);
@@ -338,7 +348,7 @@ Item {
         }
         onTriggered: {
             if (Date.now() - startedAt > 20000) {
-                if (ts.busy !== "") ts.error = ts.busy === "connect" ? "Bağlantı 20 saniyede kurulamadı." : "Kapatılamadı.";
+                if (ts.busy !== "") ts.error = ts.busy === "connect" ? ts.dl("Bağlantı 20 saniyede kurulamadı.", "Couldn't connect within 20 seconds.") : ts.dl("Kapatılamadı.", "Couldn't turn off.");
                 ts.busy = "";
                 stop();
             }

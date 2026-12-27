@@ -11,6 +11,10 @@
 #   J|<json>   veritabanı okunamazsa D-Bus'tan gelen düz metin listesi
 #   X|neden    hiçbiri olmadı
 #   OK|...     kopyala / temizle sonucu, HATA|neden
+# v23: dil. QML DOCK_DIL=en|tr verir; yoksa sistemin diline bakar.
+case "${DOCK_DIL:-}" in en|tr) ;; *) case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in tr*) DOCK_DIL=tr ;; *) DOCK_DIL=en ;; esac ;; esac
+t() { if [ "$DOCK_DIL" = en ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+# (dil yardımcısı LC_ALL=C.UTF-8 satırından önce: sistemin dili ona bakılarak bulunur)
 LC_ALL=C.UTF-8
 export LC_ALL
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -64,17 +68,17 @@ LIMIT $n;")"
         if [ -n "$j" ]; then echo "J|$j"; exit 0; fi
     fi
     if ! have sqlite3; then
-        echo "X|Pano geçmişi okunamadı: sqlite3 yok (sudo pacman -S sqlite) ve Plasma'nın pano servisi cevap vermedi."
+        echo "X|$(t "Pano geçmişi okunamadı: sqlite3 yok (sudo pacman -S sqlite) ve Plasma'nın pano servisi cevap vermedi." "Couldn't read clipboard history: sqlite3 is missing (sudo pacman -S sqlite) and Plasma's clipboard service didn't respond.")"
     else
-        echo "X|Plasma'nın pano geçmişine ulaşılamadı. Panelde ya da sistem tepsisinde Pano öğesi açık mı?"
+        echo "X|$(t "Plasma'nın pano geçmişine ulaşılamadı. Panelde ya da sistem tepsisinde Pano öğesi açık mı?" "Couldn't reach Plasma's clipboard history. Is the Clipboard item enabled in the panel or system tray?")"
     fi
     ;;
 
 kopyala)
-    case "$arg" in ''|*[!A-Za-z0-9_-]*) echo "HATA|geçersiz kayıt"; exit 0 ;; esac
-    have sqlite3 && [ -r "$DB" ] || { echo "HATA|pano veritabanı okunamadı"; exit 0; }
+    case "$arg" in ''|*[!A-Za-z0-9_-]*) echo "HATA|$(t 'geçersiz kayıt' 'invalid item')"; exit 0 ;; esac
+    have sqlite3 && [ -r "$DB" ] || { echo "HATA|$(t 'pano veritabanı okunamadı' "couldn't read the clipboard database")"; exit 0; }
     mimes="$(sql "SELECT mimetypes FROM main WHERE uuid='$arg';")"
-    [ -n "$mimes" ] || { echo "HATA|kayıt artık geçmişte yok"; exit 0; }
+    [ -n "$mimes" ] || { echo "HATA|$(t 'kayıt artık geçmişte yok' 'item is no longer in history')"; exit 0; }
     file_of() {   # mime türünün veri dosyası
         local d
         d="$(sql "SELECT data_uuid FROM aux WHERE uuid='$arg' AND mimetype='$1' LIMIT 1;")"
@@ -94,29 +98,29 @@ kopyala)
         else
             t="$(sql "SELECT text FROM main WHERE uuid='$arg';"; printf x)"; t="${t%x}"; t="${t%$'\n'}"
         fi
-        [ -n "$t" ] || { echo "HATA|bu kaydın metni yok"; exit 0; }
+        [ -n "$t" ] || { echo "HATA|$(t 'bu kaydın metni yok' 'this item has no text')"; exit 0; }
         if "${KL[@]}" setClipboardContents s "$t" >/dev/null 2>&1; then echo "OK|text"; exit 0; fi
         if have wl-copy; then printf '%s' "$t" | wl-copy >/dev/null 2>&1; echo "OK|text"; exit 0; fi
-        echo "HATA|panoya yazılamadı"; exit 0
+        echo "HATA|$(t 'panoya yazılamadı' "couldn't write to the clipboard")"; exit 0
     fi
     f="$(file_of "$want")"
-    [ -n "$f" ] || { echo "HATA|kaydın verisi bulunamadı"; exit 0; }
-    have wl-copy || { echo "HATA|resim ve dosyalar için wl-clipboard gerekli: sudo pacman -S wl-clipboard"; exit 0; }
+    [ -n "$f" ] || { echo "HATA|$(t 'kaydın verisi bulunamadı' "item's data not found")"; exit 0; }
+    have wl-copy || { echo "HATA|$(t 'resim ve dosyalar için wl-clipboard gerekli: sudo pacman -S wl-clipboard' 'images and files need wl-clipboard: sudo pacman -S wl-clipboard')"; exit 0; }
     wl-copy --type "$want" < "$f" >/dev/null 2>&1
     echo "OK|$want"
     ;;
 
 metin)
-    [ -n "$arg" ] || { echo "HATA|boş"; exit 0; }
-    "${KL[@]}" setClipboardContents s "$arg" >/dev/null 2>&1 && echo "OK|text" || echo "HATA|panoya yazılamadı"
+    [ -n "$arg" ] || { echo "HATA|$(t 'boş' 'empty')"; exit 0; }
+    "${KL[@]}" setClipboardContents s "$arg" >/dev/null 2>&1 && echo "OK|text" || echo "HATA|$(t 'panoya yazılamadı' "couldn't write to the clipboard")"
     ;;
 
 temizle)
-    "${KL[@]}" clearClipboardHistory >/dev/null 2>&1 && echo "OK|temiz" || echo "HATA|Plasma'nın pano servisi cevap vermedi"
+    "${KL[@]}" clearClipboardHistory >/dev/null 2>&1 && echo "OK|temiz" || echo "HATA|$(t "Plasma'nın pano servisi cevap vermedi" "Plasma's clipboard service didn't respond")"
     ;;
 
 menu)
-    "${KL[@]}" showKlipperPopupMenu >/dev/null 2>&1 || echo "HATA|Plasma'nın pano servisi cevap vermedi"
+    "${KL[@]}" showKlipperPopupMenu >/dev/null 2>&1 || echo "HATA|$(t "Plasma'nın pano servisi cevap vermedi" "Plasma's clipboard service didn't respond")"
     ;;
 
 *)

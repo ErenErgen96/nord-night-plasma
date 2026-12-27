@@ -7,6 +7,9 @@
 //   retro:  Audiowide yazı tipi
 var ORDER = ["synthwave", "cam", "mono", "pastel"];
 var LABELS = { synthwave: "Synthwave", cam: "Cam", mono: "Mono", pastel: "Pastel" };
+// v23: İngilizce adlar (cam -> Glass)
+var LABELS_EN = { synthwave: "Synthwave", cam: "Glass", mono: "Mono", pastel: "Pastel" };
+function labelOf(name, ing) { return (ing ? LABELS_EN : LABELS)[name] || LABELS[name] || String(name); }
 
 var T = {
     synthwave: {

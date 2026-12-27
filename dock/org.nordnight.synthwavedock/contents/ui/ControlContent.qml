@@ -1,12 +1,18 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.plasmoid
 import "Themes.js" as Themes
+import "Dil.js" as Dil
 
 // Kontrol paneli: dock'a sığmayan ayarlar. Ses dock'ta kalır.
 // Panel kapalıyken hiçbir zamanlayıcı ya da süreç çalışmaz; açıkken saniyede bir
 // /proc/net/dev okunur (anlık hız), 5 sn'de bir internet yoklanır.
 Island {
     id: cc
+
+    // v23: dil
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     // ---------- main.qml'den gelenler ----------
     property var net: null            // NetworkBackend (plasma-nm)
@@ -73,7 +79,7 @@ Island {
     property int n: 0
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     function exec(tag, cmd) { src.connectSource(cmd + " #" + tag + (++cc.n)); }
-    function helper(tag, args) { exec(tag, "bash " + q(cc.script) + " " + args); }
+    function helper(tag, args) { exec(tag, Dil.env(cc.ing) + "bash " + q(cc.script) + " " + args); }
 
     // ---------- durum ----------
     property real rxRate: -1          // bayt/sn
@@ -143,28 +149,29 @@ Island {
     function fmtRate(b) {
         if (b < 0) return "–";
         if (b < 1024) return Math.round(b) + " B/s";
+        var dec = cc.ing ? "." : ",";   // v23: İngilizcede ondalık nokta
         var k = b / 1024;
-        if (k < 1024) return (k < 10 ? k.toFixed(1) : Math.round(k)).toString().replace(".", ",") + " KB/s";
+        if (k < 1024) return (k < 10 ? k.toFixed(1) : Math.round(k)).toString().replace(".", dec) + " KB/s";
         var m = k / 1024;
-        return (m < 100 ? m.toFixed(1) : Math.round(m)).toString().replace(".", ",") + " MB/s";
+        return (m < 100 ? m.toFixed(1) : Math.round(m)).toString().replace(".", dec) + " MB/s";
     }
     readonly property bool noLink: netKind === "none" || netKind === "off"
     readonly property string inetText: {
-        if (netKind === "off") return "Wi-Fi kapalı";
-        if (noLink) return "Ağ bağlantısı yok";
-        if (latency >= 0) return "İnternet var · " + latency + " ms";
+        if (netKind === "off") return dl("Wi-Fi kapalı", "Wi-Fi off");
+        if (noLink) return dl("Ağ bağlantısı yok", "No network");
+        if (latency >= 0) return dl("İnternet var · ", "Online · ") + latency + " ms";
         if (latency === -1) {
-            if (conn === "full") return "İnternet var";
-            if (conn === "portal") return "Giriş sayfası gerekiyor";
-            return "Ağa bağlı, internete çıkmıyor";
+            if (conn === "full") return dl("İnternet var", "Online");
+            if (conn === "portal") return dl("Giriş sayfası gerekiyor", "Sign-in page required");
+            return dl("Ağa bağlı, internete çıkmıyor", "Connected, no internet");
         }
-        return "Kontrol ediliyor…";
+        return dl("Kontrol ediliyor…", "Checking…");
     }
     readonly property color inetColor: noLink ? pal.red
         : latency >= 0 || (latency === -1 && conn === "full") ? pal.green
         : latency === -1 ? (conn === "portal" ? pal.amber : pal.red) : pal.textDim
-    readonly property string linkName: netKind === "wired" ? (wiredName || "Kablolu ağ")
-        : netKind === "wifi" ? (wifiName || "Wi-Fi") : netKind === "off" ? "Wi-Fi kapalı" : noLink ? "Bağlantı yok" : "Ağ"
+    readonly property string linkName: netKind === "wired" ? (wiredName || dl("Kablolu ağ", "Wired"))
+        : netKind === "wifi" ? (wifiName || "Wi-Fi") : netKind === "off" ? dl("Wi-Fi kapalı", "Wi-Fi off") : noLink ? dl("Bağlantı yok", "Not connected") : dl("Ağ", "Network")
 
     // nmcli -t çıktısında \: kaçışlı alanları ayır
     function splitTerse(l) {
@@ -263,7 +270,7 @@ Island {
                 if (tag === "night") cc.nightBusy = false;
             } else if (tag === "vpn") {
                 cc.vpnBusy = "";
-                if (code !== 0) cc.hint = "VPN bağlantısı değiştirilemedi.";
+                if (code !== 0) cc.hint = cc.dl("VPN bağlantısı değiştirilemedi.", "Couldn't change the VPN connection.");
                 cc.helper("durum", "durum");
             } else if (tag === "bright") {
                 var d = [], reason = "";
@@ -275,11 +282,11 @@ Island {
                     } else if (b[0] === "BX") reason = b.slice(1).join("|");
                 }
                 if (!cc.dragging) cc.displays = d;
-                cc.brightReason = d.length === 0 ? (reason || "Parlaklık okunamadı.") : "";
+                cc.brightReason = d.length === 0 ? (reason || cc.dl("Parlaklık okunamadı.", "Couldn't read brightness.")) : "";
                 cc.brightLoading = false;
                 cc.brightReadAt = Date.now();
             } else if (tag === "bset") {
-                if (code !== 0) cc.hint = "Parlaklık ayarlanamadı (çıkış kodu " + code + ").";
+                if (code !== 0) cc.hint = cc.dl("Parlaklık ayarlanamadı (çıkış kodu " + code + ").", "Couldn't set brightness (exit code " + code + ").");
             }
         }
     }
@@ -338,7 +345,7 @@ Island {
             Text {
                 x: 6
                 anchors.verticalCenter: parent.verticalCenter
-                text: "KONTROL"
+                text: dl("KONTROL", "CONTROL")
                 color: pal.cyan
                 font.family: cc.retroFont
                 font.weight: pal.weight
@@ -523,7 +530,7 @@ Island {
                 Text {
                     visible: cc.rxHist.length < 2
                     anchors.centerIn: parent
-                    text: "ölçülüyor…"
+                    text: dl("ölçülüyor…", "measuring…")
                     color: pal.textDim
                     font.pixelSize: 10
                 }
@@ -538,7 +545,7 @@ Island {
                 width: (parent.width - 10) / 2
                 glyph: cc.g.wifi
                 label: "Wi-Fi"
-                sub: !cc.net ? "Ağ servisi yok" : !cc.net.wifiOn ? "Kapalı" : cc.netKind === "wifi" ? (cc.wifiName || "Bağlı") : cc.netKind === "wired" ? "Açık · kablolu bağlısın" : "Açık, bağlı değil"
+                sub: !cc.net ? dl("Ağ servisi yok", "No network service") : !cc.net.wifiOn ? dl("Kapalı", "Off") : cc.netKind === "wifi" ? (cc.wifiName || dl("Bağlı", "Connected")) : cc.netKind === "wired" ? dl("Açık · kablolu bağlısın", "On · using wired") : dl("Açık, bağlı değil", "On, not connected")
                 active: cc.net !== null && cc.net.wifiOn
                 available: cc.net !== null
                 onToggle: cc.net.setWifi(!cc.net.wifiOn)
@@ -549,8 +556,8 @@ Island {
                 glyph: cc.g.bt
                 label: "Bluetooth"
                 accent: pal.hotPink
-                sub: !cc.bt || !cc.bt.present ? "Bulunamadı" : !cc.bt.on ? "Kapalı"
-                    : cc.bt.connectedCount > 0 ? cc.bt.connectedNames.join(", ") : "Açık"
+                sub: !cc.bt || !cc.bt.present ? dl("Bulunamadı", "Not found") : !cc.bt.on ? dl("Kapalı", "Off")
+                    : cc.bt.connectedCount > 0 ? cc.bt.connectedNames.join(", ") : dl("Açık", "On")
                 active: cc.bt !== null && cc.bt.on
                 available: cc.bt !== null && cc.bt.present
                 onToggle: cc.bt.setOn(!cc.bt.on)
@@ -568,19 +575,19 @@ Island {
                 visible: cc.showClip
                 width: parent.w
                 glyph: "M9 4 L15 4 L15 7 L9 7 Z M9 5.5 L6 5.5 L6 21 L18 21 L18 5.5 L15 5.5 M9 12 L15 12 M9 16 L13 16"
-                label: "Pano"
+                label: dl("Pano", "Clipboard")
                 accent: pal.violet
                 retroFont: cc.retroFont
                 knobImage: clipPage.latest && clipPage.latest.kind === "image" ? clipPage.latest.img : ""
-                sub: !clipPage.loaded ? "…" : !clipPage.latest ? (clipPage.reason !== "" ? "Okunamadı" : "Boş")
-                    : clipPage.latest.kind === "image" ? "Son: görüntü"
+                sub: !clipPage.loaded ? "…" : !clipPage.latest ? (clipPage.reason !== "" ? dl("Okunamadı", "Unreadable") : dl("Boş", "Empty"))
+                    : clipPage.latest.kind === "image" ? dl("Son: görüntü", "Last: image")
                     : clipPage.title(clipPage.latest)
                 onOpen: cc.showPage("pano")
             }
             InfoTile {
                 visible: cc.upd !== null
                 width: parent.w
-                label: "Güncellemeler"
+                label: dl("Güncellemeler", "Updates")
                 retroFont: cc.retroFont
                 readonly property int t: cc.upd ? cc.upd.total : 0
                 readonly property bool k: cc.upd !== null && cc.upd.known
@@ -589,11 +596,11 @@ Island {
                 busy: cc.upd !== null && cc.upd.checking
                 knobText: t > 0 ? (t > 9999 ? "9k+" : String(t)) : ""
                 glyph: k && t === 0 && cc.upd.repoError === "" ? "M5 12.5 L10 17.5 L19 7" : "M12 20 L12 5 M6 11 L12 5 L18 11 M5 20 L19 20"
-                sub: !cc.upd ? "" : cc.upd.updating ? "Konsole'da sürüyor…"
-                    : !k ? (cc.upd.checking ? "Sayılıyor…" : "…")
-                    : t > 0 ? cc.upd.repo.length + " resmi · " + cc.upd.aur.length + " AUR"
-                    : cc.upd.repoError !== "" ? (cc.upd.repoError.indexOf("pacman-contrib") !== -1 ? "pacman-contrib gerekli" : "Sayılamadı")
-                    : "Sistem güncel"
+                sub: !cc.upd ? "" : cc.upd.updating ? dl("Konsole'da sürüyor…", "Running in Konsole…")
+                    : !k ? (cc.upd.checking ? dl("Sayılıyor…", "Counting…") : "…")
+                    : t > 0 ? cc.upd.repo.length + dl(" resmi · ", " official · ") + cc.upd.aur.length + " AUR"
+                    : cc.upd.repoError !== "" ? (cc.upd.repoError.indexOf("pacman-contrib") !== -1 ? dl("pacman-contrib gerekli", "Needs pacman-contrib") : dl("Sayılamadı", "Couldn't count"))
+                    : dl("Sistem güncel", "Up to date")
                 subColor: k && t === 0 && cc.upd.repoError !== "" ? pal.amber : pal.textDim
                 onOpen: cc.showPage("upd")
             }
@@ -612,7 +619,7 @@ Island {
                     Text {
                         x: 28; y: 0
                         width: parent.width - 80
-                        text: cc.displays.length > 1 ? "Parlaklık · " + modelData.label : "Parlaklık"
+                        text: cc.displays.length > 1 ? dl("Parlaklık · ", "Brightness · ") + modelData.label : dl("Parlaklık", "Brightness")
                         color: pal.text
                         font.pixelSize: 12
                         font.weight: Font.DemiBold
@@ -622,7 +629,7 @@ Island {
                         anchors.right: parent.right
                         anchors.rightMargin: 6
                         y: 0
-                        text: "%" + Math.round(sl.shown * 100)
+                        text: dl("%" + Math.round(sl.shown * 100), Math.round(sl.shown * 100) + "%")
                         color: pal.textDim
                         font.pixelSize: 12
                     }
@@ -644,7 +651,7 @@ Island {
                 NeonGlyph { x: 6; y: 0; width: 16; height: 16; color: cc.dim; path: cc.g.sun }
                 Text {
                     x: 28; y: 0
-                    text: "Parlaklık"
+                    text: dl("Parlaklık", "Brightness")
                     color: pal.text
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
@@ -653,7 +660,7 @@ Island {
                     id: reasonText
                     x: 28; y: 20
                     width: parent.width - 34
-                    text: cc.brightLoading ? "Monitör soruluyor…" : cc.brightReason
+                    text: cc.brightLoading ? dl("Monitör soruluyor…", "Asking the monitor…") : cc.brightReason
                     color: cc.brightLoading ? pal.textDim : pal.amber
                     font.pixelSize: 11
                     wrapMode: Text.WordWrap
@@ -669,8 +676,8 @@ Island {
             QuickTile {
                 visible: cc.dnd !== null
                 glyph: cc.dnd && cc.dnd.on ? cc.g.bellOff : cc.g.bell
-                label: "Rahatsız etme"
-                sub: cc.dnd && cc.dnd.on ? "Açık" : "Kapalı"
+                label: dl("Rahatsız etme", "Do Not Disturb")
+                sub: cc.dnd && cc.dnd.on ? dl("Açık", "On") : dl("Kapalı", "Off")
                 active: cc.dnd !== null && cc.dnd.on
                 accent: pal.violet
                 onClicked: cc.dnd.setOn(!cc.dnd.on)
@@ -678,8 +685,8 @@ Island {
             }
             QuickTile {
                 glyph: cc.g.moon
-                label: "Gece ışığı"
-                sub: !cc.nightKnown ? "…" : !cc.nightAvail ? "Yok" : cc.nightOn ? (cc.nightTemp > 0 ? cc.nightTemp + " K" : "Açık") : "Kapalı"
+                label: dl("Gece ışığı", "Night Light")
+                sub: !cc.nightKnown ? "…" : !cc.nightAvail ? dl("Yok", "N/A") : cc.nightOn ? (cc.nightTemp > 0 ? cc.nightTemp + " K" : dl("Açık", "On")) : dl("Kapalı", "Off")
                 active: cc.nightOn
                 busy: cc.nightBusy
                 available: !cc.nightKnown || cc.nightAvail
@@ -689,8 +696,8 @@ Island {
             }
             QuickTile {
                 glyph: cc.vol && cc.vol.micMuted ? cc.g.micOff : cc.g.mic
-                label: "Mikrofon"
-                sub: !cc.vol || !cc.vol.micReady ? "Yok" : cc.vol.micMuted ? "Sessiz" : "Açık"
+                label: dl("Mikrofon", "Microphone")
+                sub: !cc.vol || !cc.vol.micReady ? dl("Yok", "N/A") : cc.vol.micMuted ? dl("Sessiz", "Muted") : dl("Açık", "On")
                 active: cc.vol !== null && cc.vol.micReady && !cc.vol.micMuted
                 available: cc.vol !== null && cc.vol.micReady
                 accent: pal.green
@@ -700,8 +707,8 @@ Island {
             QuickTile {
                 visible: cc.profile !== "yok"
                 glyph: cc.profile === "performance" ? cc.g.rocket : cc.profile === "power-saver" ? cc.g.leaf : cc.g.bolt
-                label: "Güç"
-                sub: cc.profile === "performance" ? "Performans" : cc.profile === "power-saver" ? "Tasarruf" : cc.profile === "balanced" ? "Dengeli" : "…"
+                label: dl("Güç", "Power")
+                sub: cc.profile === "performance" ? dl("Performans", "Performance") : cc.profile === "power-saver" ? dl("Tasarruf", "Power Saver") : cc.profile === "balanced" ? dl("Dengeli", "Balanced") : "…"
                 active: cc.profile === "performance" || cc.profile === "power-saver"
                 accent: cc.profile === "power-saver" ? pal.green : pal.hotPink
                 onClicked: {
@@ -723,7 +730,7 @@ Island {
                     onClicked: {
                         if (cc.vpnBusy !== "") return;
                         cc.vpnBusy = modelData.name;
-                        cc.exec("vpn", "bash " + cc.q(cc.script) + " vpn " + (modelData.active ? "down " : "up ") + cc.q(modelData.name));
+                        cc.exec("vpn", Dil.env(cc.ing) + "bash " + cc.q(cc.script) + " vpn " + (modelData.active ? "down " : "up ") + cc.q(modelData.name));
                     }
                 }
             }
@@ -731,11 +738,11 @@ Island {
                 visible: cc.ts !== null && cc.ts.mode !== "yok"
                 glyph: cc.g.shield
                 label: "VPN"
-                sub: !cc.ts ? "" : cc.ts.busy === "connect" ? "Bağlanıyor" : cc.ts.busy === "disconnect" ? "Kapanıyor"
-                    : cc.ts.mode === "acik" && cc.ts.verify === "checking" ? "Doğrulanıyor"
-                    : cc.ts.mode === "acik" && cc.ts.verify === "fail" ? "Doğrulanamadı"
-                    : cc.ts.mode === "acik" ? (cc.ts.cityName || "Açık") : cc.ts.mode === "cevrimdisi" ? "Çevrimdışı"
-                    : cc.ts.mode === "giris" ? "Giriş gerekli" : cc.ts.mode === "hata" ? "Servis yok" : cc.ts.mode === "" ? "…" : "Kapalı"
+                sub: !cc.ts ? "" : cc.ts.busy === "connect" ? dl("Bağlanıyor", "Connecting") : cc.ts.busy === "disconnect" ? dl("Kapanıyor", "Disconnecting")
+                    : cc.ts.mode === "acik" && cc.ts.verify === "checking" ? dl("Doğrulanıyor", "Verifying")
+                    : cc.ts.mode === "acik" && cc.ts.verify === "fail" ? dl("Doğrulanamadı", "Not verified")
+                    : cc.ts.mode === "acik" ? (cc.ts.cityName || dl("Açık", "On")) : cc.ts.mode === "cevrimdisi" ? dl("Çevrimdışı", "Offline")
+                    : cc.ts.mode === "giris" ? dl("Giriş gerekli", "Sign-in needed") : cc.ts.mode === "hata" ? dl("Servis yok", "No service") : cc.ts.mode === "" ? "…" : dl("Kapalı", "Off")
                 active: cc.ts !== null && cc.ts.mode === "acik"
                 busy: cc.ts !== null && cc.ts.busy !== ""
                 accent: cc.ts !== null && (cc.ts.mode === "cevrimdisi" || cc.ts.verify === "fail") ? pal.amber : pal.green
@@ -744,16 +751,16 @@ Island {
             }
             QuickTile {
                 glyph: cc.g.shot
-                label: "Görüntü al"
-                sub: "Alan seç"
+                label: dl("Görüntü al", "Screenshot")
+                sub: dl("Alan seç", "Select area")
                 accent: pal.cyan
                 onClicked: { cc.closeRequested(); cc.run("sleep 0.4; spectacle -r || spectacle"); }
                 onRightClicked: { cc.closeRequested(); cc.run("sleep 0.4; spectacle -f || spectacle"); }
             }
             QuickTile {
                 glyph: cc.g.monitor
-                label: "Ekran"
-                sub: "Ayarlar"
+                label: dl("Ekran", "Display")
+                sub: dl("Ayarlar", "Settings")
                 accent: pal.cyan
                 onClicked: { cc.closeRequested(); cc.run("kcmshell6 kcm_kscreen"); }
             }
@@ -786,7 +793,7 @@ Island {
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: Themes.LABELS[modelData]
+                            text: cc.ing && modelData === "cam" ? "Glass" : Themes.LABELS[modelData]
                             color: chip.on ? pal.text : pal.textDim
                             font.pixelSize: 11
                             font.weight: pal.weight
@@ -810,11 +817,11 @@ Island {
             spacing: 10
             Repeater {
                 model: [
-                    { act: "lock", text: "Kilitle", glyph: cc.g.lock, color: pal.cyan },
-                    { act: "sleep", text: "Uyku", glyph: cc.g.sleep, color: pal.violet },
-                    { act: "logout", text: "Oturum", glyph: cc.g.logout, color: pal.textDim },
-                    { act: "reboot", text: "Yeniden", glyph: cc.g.reboot, color: pal.amber },
-                    { act: "shutdown", text: "Kapat", glyph: cc.g.off, color: pal.red }
+                    { act: "lock", text: cc.dl("Kilitle", "Lock"), glyph: cc.g.lock, color: pal.cyan },
+                    { act: "sleep", text: cc.dl("Uyku", "Sleep"), glyph: cc.g.sleep, color: pal.violet },
+                    { act: "logout", text: cc.dl("Oturum", "Log Out"), glyph: cc.g.logout, color: pal.textDim },
+                    { act: "reboot", text: cc.dl("Yeniden", "Restart"), glyph: cc.g.reboot, color: pal.amber },
+                    { act: "shutdown", text: cc.dl("Kapat", "Shut Down"), glyph: cc.g.off, color: pal.red }
                 ]
                 delegate: Item {
                     width: 62; height: 58

@@ -1,9 +1,13 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Bildirim geçmişi penceresi: neon kartlar, tek tek kapatma, hepsini temizleme.
 Island {
     id: nc
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     property var backend: null
     property string retroFont: ""
@@ -26,15 +30,16 @@ Island {
     function ago(d) {
         if (!d) return "";
         var s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);
-        if (s < 60) return "şimdi";
-        if (s < 3600) return Math.floor(s / 60) + " dk önce";
-        if (s < 86400) return Math.floor(s / 3600) + " sa önce";
-        return Math.floor(s / 86400) + " gün önce";
+        if (s < 60) return dl("şimdi", "now");
+        if (s < 3600) return dl(Math.floor(s / 60) + " dk önce", Math.floor(s / 60) + " min ago");
+        if (s < 86400) return dl(Math.floor(s / 3600) + " sa önce", Math.floor(s / 3600) + " h ago");
+        var g = Math.floor(s / 86400);
+        return dl(g + " gün önce", g + (g === 1 ? " day ago" : " days ago"));
     }
 
     Text {
         x: 20; y: 18
-        text: "BİLDİRİMLER"
+        text: dl("BİLDİRİMLER", "NOTIFICATIONS")
         color: pal.cyan
         font.family: nc.retroFont
         font.weight: pal.weight
@@ -43,7 +48,7 @@ Island {
     }
     Text {
         x: 20; y: 40
-        text: nc.backend && nc.backend.total > 0 ? nc.backend.total + " bildirim" : "Sessiz bir gece"
+        text: nc.backend && nc.backend.total > 0 ? dl(nc.backend.total + " bildirim", nc.backend.total + (nc.backend.total === 1 ? " notification" : " notifications")) : dl("Sessiz bir gece", "A quiet night")
         color: pal.textDim
         font.pixelSize: 12
     }
@@ -58,7 +63,7 @@ Island {
         color: clearMouse.containsMouse ? pal.a(pal.pink, 0.25) : pal.a(pal.pink, 0.12)
         border.width: 1.5
         border.color: pal.hotPink
-        Text { id: clearText; anchors.centerIn: parent; text: "Hepsini temizle"; color: pal.text; font.pixelSize: 12 }
+        Text { id: clearText; anchors.centerIn: parent; text: dl("Hepsini temizle", "Clear all"); color: pal.text; font.pixelSize: 12 }
         MouseArea { id: clearMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nc.backend.clearAll() }
     }
     Rectangle { x: 16; y: 66; width: nc.width - 32; height: 1; color: pal.a(pal.violet, 0.4) }
@@ -148,7 +153,7 @@ Island {
             visible: list.count === 0
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
-            text: "Hiç bildirim yok.\nKroko bile sessiz."
+            text: dl("Hiç bildirim yok.\nKroko bile sessiz.", "No notifications.\nEven Kroko is quiet.")
             color: pal.textDim
             font.pixelSize: 14
         }
@@ -169,7 +174,7 @@ Island {
             color: setMouse.containsMouse ? pal.a(pal.violet, 0.3) : pal.a(pal.violet, 0.15)
             border.width: 1.5
             border.color: pal.violet
-            Text { id: setText; anchors.centerIn: parent; text: "Bildirim ayarları"; color: pal.text; font.pixelSize: 13 }
+            Text { id: setText; anchors.centerIn: parent; text: dl("Bildirim ayarları", "Notification settings"); color: pal.text; font.pixelSize: 13 }
             MouseArea { id: setMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: nc.openSettings() }
         }
     }

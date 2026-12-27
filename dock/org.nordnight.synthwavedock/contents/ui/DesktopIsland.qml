@@ -1,10 +1,15 @@
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // Masaüstünü göster: küçük bir neon ekran. Fare gelince içindeki pencere aşağı kayar,
 // arkadan mini gün batımı görünür. Tıklayınca KWin'in "Masaüstünü Göster" kısayolu çalışır.
 Island {
     id: desk
+
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
 
     signal clicked()
 
@@ -98,8 +103,8 @@ Island {
 
     PlasmaCore.ToolTipArea {
         anchors.fill: parent
-        mainText: "Masaüstünü göster"
-        subText: "Tıkla: pencereleri kenara çek, bir daha tıkla: geri getir."
+        mainText: desk.dl("Masaüstünü göster", "Show Desktop")
+        subText: desk.dl("Tıkla: pencereleri kenara çek, bir daha tıkla: geri getir.", "Click: move windows aside, click again: bring them back.")
         MouseArea {
             id: mouse
             anchors.fill: parent

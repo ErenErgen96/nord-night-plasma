@@ -1,10 +1,14 @@
 import QtQuick
+import org.kde.plasma.plasmoid
+import "Dil.js" as Dil
 
 // v21: kontrol panelinin GÜNCELLEMELER sayfası. Sayıları UpdatesBackend'den alır.
 // "Güncelle" Konsole'u açar ve içinde paru -Syu (yoksa sudo pacman -Syu) çalışır:
 // şifreyi ve onayları sen girersin, dock arkada hiçbir şey kurmaz.
 Item {
     id: page
+    readonly property bool ing: Dil.ingMi(Plasmoid.configuration ? Plasmoid.configuration.dil : 0)
+    function dl(tr, en) { return ing ? en : tr; }
     property var backend: null           // UpdatesBackend
     property string retroFont: ""
     signal back()
@@ -31,18 +35,19 @@ Item {
     function agoText(ms) {
         if (!ms) return "";
         var d = Math.max(0, (now - ms) / 1000);
-        if (d < 60) return "az önce";
-        if (d < 3600) return Math.floor(d / 60) + " dk önce";
-        if (d < 86400) return Math.floor(d / 3600) + " sa önce";
-        return Math.floor(d / 86400) + " gün önce";
+        if (d < 60) return dl("az önce", "just now");
+        if (d < 3600) return dl(Math.floor(d / 60) + " dk önce", Math.floor(d / 60) + " min ago");
+        if (d < 86400) return dl(Math.floor(d / 3600) + " sa önce", Math.floor(d / 3600) + " h ago");
+        var g = Math.floor(d / 86400);
+        return dl(g + " gün önce", g + (g === 1 ? " day ago" : " days ago"));
     }
     Timer { interval: 30000; repeat: true; running: page.visible; onTriggered: page.now = Date.now() }
 
     readonly property var groupInfo: [
-        { key: "kernel", label: "Çekirdek ve sürücü", color: pal.amber },
-        { key: "kde", label: "Plasma ve KDE", color: pal.cyan },
+        { key: "kernel", label: dl("Çekirdek ve sürücü", "Kernel & drivers"), color: pal.amber },
+        { key: "kde", label: dl("Plasma ve KDE", "Plasma & KDE"), color: pal.cyan },
         { key: "qt", label: "Qt", color: pal.violet },
-        { key: "other", label: "Diğer", color: pal.a(pal.textDim, 0.8) },
+        { key: "other", label: dl("Diğer", "Other"), color: pal.a(pal.textDim, 0.8) },
         { key: "aur", label: "AUR", color: pal.hotPink }
     ]
     function colorOf(pkg) {
@@ -56,7 +61,7 @@ Item {
     BackButton { x: 12; y: 16; onClicked: page.back() }
     Text {
         x: 52; y: 18
-        text: "GÜNCELLEMELER"
+        text: dl("GÜNCELLEMELER", "UPDATES")
         color: pal.cyan
         font.family: page.retroFont
         font.weight: pal.weight
@@ -66,7 +71,7 @@ Item {
     Text {
         x: 52; y: 40
         width: page.width - 52 - 64
-        text: page.checking ? "Depolara soruluyor…" : page.known ? "Son kontrol " + page.agoText(page.b.checkedAt) : "Henüz sayılmadı"
+        text: page.checking ? dl("Depolara soruluyor…", "Checking repos…") : page.known ? dl("Son kontrol ", "Last checked ") + page.agoText(page.b.checkedAt) : dl("Henüz sayılmadı", "Not checked yet")
         color: pal.textDim
         font.pixelSize: 12
         elide: Text.ElideRight
@@ -127,7 +132,7 @@ Item {
                 lineHeight: 0.9
             }
             Text {
-                text: page.total > 0 ? "güncelleme hazır" : "Sistem güncel"
+                text: page.total > 0 ? dl("güncelleme hazır", page.total === 1 ? "update ready" : "updates ready") : dl("Sistem güncel", "Up to date")
                 color: pal.text
                 font.pixelSize: 12
                 font.weight: Font.DemiBold
@@ -142,7 +147,7 @@ Item {
             spacing: 6
             Repeater {
                 model: [
-                    { label: "Resmi depolar", n: page.nRepo, color: pal.cyan, err: page.b ? page.b.repoError : "" },
+                    { label: dl("Resmi depolar", "Official repos"), n: page.nRepo, color: pal.cyan, err: page.b ? page.b.repoError : "" },
                     { label: "AUR" + (page.b && page.b.helper ? " · " + page.b.helper : ""), n: page.nAur, color: pal.hotPink, err: page.b ? page.b.aurError : "" }
                 ]
                 delegate: Rectangle {
@@ -176,9 +181,9 @@ Item {
             spacing: 8
             Text {
                 width: parent.width
-                text: !page.known ? (page.checking ? "Depolara soruluyor…" : "Henüz sayılmadı.")
-                    : page.missingTool ? "Resmi depoları saymak için pacman-contrib gerekiyor."
-                    : "Sayılamadı: " + page.b.repoError
+                text: !page.known ? (page.checking ? dl("Depolara soruluyor…", "Checking repos…") : dl("Henüz sayılmadı.", "Not checked yet."))
+                    : page.missingTool ? dl("Resmi depoları saymak için pacman-contrib gerekiyor.", "Counting official repo updates needs pacman-contrib.")
+                    : dl("Sayılamadı: ", "Couldn't count: ") + page.b.repoError
                 color: page.known ? pal.amber : pal.textDim
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
@@ -202,7 +207,7 @@ Item {
                     id: copyLbl
                     anchors.right: parent.right; anchors.rightMargin: 10
                     anchors.verticalCenter: parent.verticalCenter
-                    text: copied.running ? "kopyalandı" : "kopyala"
+                    text: copied.running ? dl("kopyalandı", "copied") : dl("kopyala", "copy")
                     color: copied.running ? pal.green : pal.cyan
                     font.pixelSize: 11
                     font.bold: true
@@ -252,7 +257,7 @@ Item {
                         spacing: 4
                         Rectangle { width: 7; height: 7; radius: 3.5; color: modelData.color; anchors.verticalCenter: parent.verticalCenter }
                         Text {
-                            text: (modelData.key === "kernel" ? "Çekirdek" : modelData.key === "kde" ? "KDE" : modelData.label) + " " + c
+                            text: (modelData.key === "kernel" ? dl("Çekirdek", "Kernel") : modelData.key === "kde" ? "KDE" : modelData.label) + " " + c
                             color: pal.textDim
                             font.pixelSize: 10
                         }
@@ -267,9 +272,9 @@ Item {
         x: 18; y: hero.y + hero.height + 6
         width: page.width - 36
         visible: text !== ""
-        text: page.b && page.b.locked ? "pacman şu an kilitli: başka bir kurulum sürüyor olabilir."
-            : page.b && page.b.aurError !== "" && page.known ? "AUR sayılamadı: " + page.b.aurError
-            : page.b && page.b.repoError !== "" && page.total > 0 ? "Resmi depolar sayılamadı: " + page.b.repoError
+        text: page.b && page.b.locked ? dl("pacman şu an kilitli: başka bir kurulum sürüyor olabilir.", "pacman is locked: another install may be running.")
+            : page.b && page.b.aurError !== "" && page.known ? dl("AUR sayılamadı: ", "Couldn't count AUR: ") + page.b.aurError
+            : page.b && page.b.repoError !== "" && page.total > 0 ? dl("Resmi depolar sayılamadı: ", "Couldn't count official repos: ") + page.b.repoError
             : ""
         color: pal.amber
         font.pixelSize: 11
@@ -287,8 +292,8 @@ Item {
         spacing: 6
         Repeater {
             model: [
-                { key: "imp", text: "Öne çıkanlar" + (page.b ? " · " + page.b.highlights.length : "") },
-                { key: "all", text: "Tümü · " + page.total }
+                { key: "imp", text: dl("Öne çıkanlar", "Highlights") + (page.b ? " · " + page.b.highlights.length : "") },
+                { key: "all", text: dl("Tümü · ", "All · ") + page.total }
             ]
             delegate: Rectangle {
                 readonly property bool on: page.tab === modelData.key
@@ -351,7 +356,7 @@ Item {
         Text {
             anchors.centerIn: parent
             visible: pkgList.count === 0
-            text: "Çekirdek, sürücü ya da Plasma güncellemesi yok."
+            text: dl("Çekirdek, sürücü ya da Plasma güncellemesi yok.", "No kernel, driver or Plasma updates.")
             color: pal.textDim
             font.pixelSize: 12
         }
@@ -391,14 +396,14 @@ Item {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
-                        text: page.b && page.b.updating ? "Konsole açık…" : page.total > 0 ? "Güncelle" : "Yine de güncelle"
+                        text: page.b && page.b.updating ? dl("Konsole açık…", "Konsole open…") : page.total > 0 ? dl("Güncelle", "Update") : dl("Yine de güncelle", "Update anyway")
                         color: "white"
                         font.family: page.retroFont
                         font.weight: Font.DemiBold
                         font.pixelSize: 15
                     }
                     Text {
-                        text: page.b && page.b.updating ? "bitince sayı yenilenir" : "Konsole açılır, şifreyi sen girersin"
+                        text: page.b && page.b.updating ? dl("bitince sayı yenilenir", "count refreshes when done") : dl("Konsole açılır, şifreyi sen girersin", "Opens Konsole; you enter the password")
                         color: pal.a(pal.text, 0.75)
                         font.pixelSize: 10
                     }
