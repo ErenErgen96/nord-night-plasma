@@ -842,6 +842,13 @@ WallpaperItem {
     Item { id: kusYansimaYeri; anchors.fill: parent }
     Item { id: sisYeri; anchors.fill: parent }          // v8: sabah sisi gölün üstünde
 
+    // v8.3: ağaçların ve kulübenin önceden çizilmiş malzeme resimleri (bir kez yüklenir; renkleri,
+    // karı ve yaprakları land.frag verir). Yalnızca kara katmanı yeniden çizilirken okunurlar.
+    component Malzeme: Image { visible: false; asynchronous: false; cache: false; smooth: true; mipmap: true }
+    Malzeme { id: resimOnCam; source: Qt.resolvedUrl("resim/oncam.png") }
+    Malzeme { id: resimOrman; source: Qt.resolvedUrl("resim/orman.png") }
+    Malzeme { id: resimKulube; source: Qt.resolvedUrl("resim/kulube.png") }
+
     // 3) kara: önbellekte, yalnızca saat/hava/parlaklık değişince yeniden çizilir
     Item {
         id: karaKatman
@@ -866,6 +873,7 @@ WallpaperItem {
             property real yiginDagik: hayat.yiginDagik ? 1 : 0
             property vector4d mevA: root.mevA
             property vector4d mevB: root.mevB
+            property var onCamTex: resimOnCam; property var ormanTex: resimOrman; property var kulubeTex: resimKulube
             fragmentShader: Qt.resolvedUrl("shaders/land.frag.qsb")
             onStatusChanged: if (status === ShaderEffect.Error) console.warn("NordGece: kara gölgelendiricisi yüklenemedi:", log)
         }
@@ -955,6 +963,7 @@ WallpaperItem {
             property real yiginDagik: hayat.yiginDagik ? 1 : 0
             property vector4d mevA: root.mevA
             property vector4d mevB: root.mevB
+            property var onCamTex: resimOnCam; property var ormanTex: resimOrman; property var kulubeTex: resimKulube
             fragmentShader: Qt.resolvedUrl("shaders/land.frag.qsb")
         }
     }
@@ -996,6 +1005,7 @@ WallpaperItem {
             camurK: root.mev.camur
             yaprakK: root.mev.yaprak
             zeminRenk: root.zeminRenk
+            bakis: agacBakis
         }
     }
     // v7: ayı kulübenin önündeki buz deliğine inince adamın önüne geçer
@@ -1059,7 +1069,7 @@ WallpaperItem {
             oturma: hayat.oturma
             renk: hayat.siluet
             bere: hayat.carp(hayat.karis(Qt.rgba(0.75, 0.38, 0.42, 1), Qt.rgba(0.36, 0.17, 0.20, 1), hayat.gece), hayat.parlak)
-            tahta: hayat.odunRenk
+            tahta: hayat.odunRenk; gece: hayat.gece; parlak: hayat.parlak
             metal: hayat.carp(hayat.karis(Qt.rgba(0.55, 0.60, 0.66, 1), Qt.rgba(0.30, 0.33, 0.38, 1), hayat.gece), hayat.parlak)
         }
     }
@@ -1094,8 +1104,23 @@ WallpaperItem {
             property real yiginDagik: 0
             property vector4d mevA: root.mevA
             property vector4d mevB: root.mevB
+            property var onCamTex: resimOnCam; property var ormanTex: resimOrman; property var kulubeTex: resimKulube
             fragmentShader: Qt.resolvedUrl("shaders/land.frag.qsb")
         }
+    }
+
+    // v8.3: baykuşların ayıyı izlemesi
+    BaykusBakis {
+        id: agacBakis
+        ayi: ayi; yon: 1; menzil: root.height * 0.11; bakmaYeri: root.height * 0.055
+        oturuyor: root.hayatAcik && hayat.baykusDurum === "dal" && hayat.baykusOpak > 0.9
+        px: root.cabX * root.width + hayat.baykusX * root.height
+    }
+    BaykusBakis {
+        id: karBakis
+        ayi: ayi; yon: kuslar.bkYon; menzil: root.width * 0.30; bakmaYeri: root.width * 0.16
+        oturuyor: kuslar.baykusOturuyor
+        px: kuslar.bkX
     }
 
     // 5e) v7: ayı (kulübe derinliğindeki kısmı canlıların arasında, ön plandaki kısmı burada, tabelanın arkasında)
@@ -1121,6 +1146,7 @@ WallpaperItem {
         ayNokta: Qt.point(root.ayXf, root.ayYf)
         test: root.denAyi || root.testCanli === "ayi"
         testBinis: root.denBinis || root.vitrinAcik
+        bakislar: [agacBakis, karBakis]
         mev: root.mevAd; karK: root.mev.kar; agacKar: root.mev.agacKar
     }
 
@@ -1152,6 +1178,7 @@ WallpaperItem {
             property real yiginDagik: 0
             property vector4d mevA: root.mevA
             property vector4d mevB: root.mevB
+            property var onCamTex: resimOnCam; property var ormanTex: resimOrman; property var kulubeTex: resimKulube
             fragmentShader: Qt.resolvedUrl("shaders/land.frag.qsb")
         }
     }
@@ -1324,6 +1351,7 @@ WallpaperItem {
         muzik: root.muzikCalar || root.sozCalar
         seyrek: bosta.bosta60 ? 2 : 1
         durdur: canlilar.olay === "ayi"
+        bakis: karBakis
         yM: root.yM
         test: root.testKus !== "" ? root.testKus : root.denKus
         elle: root.vitrinAcik

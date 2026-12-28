@@ -102,6 +102,27 @@ Item {
         return { xf: en.x * hh / Math.max(1, ww), h: en.h };
     }
 
+    // v8.3: baykuşlar ayıyı izler; ayı yanlarından geçerken bir kez durup başını kaldırır ve onlara bakar
+    property var bakislar: []            // BaykusBakis (main.qml)
+    readonly property bool sahnede: mod === "uzak" || mod === "on"
+    readonly property real basPx: mod === "on" ? ox + yon * 14 * uO : bx * ww + yon * 14 * uU
+    function bakiyor(b) {
+        var s = adimlar[ai];
+        if (!s || s.k !== "dur" || s.poz !== "bak" || st < 0.25) return false;
+        return s.kime === b || (s.kime === undefined && (b.px - basPx) * yon > 0 && Math.abs(b.px - basPx) < b.menzil * 1.2);
+    }
+    function baykusaBak() {              // yürürken: sıradaki adımın önüne kısa bir duraklama koyar
+        for (var i = 0; i < bakislar.length; i++) {
+            var b = bakislar[i], uz = (b.px - basPx) * yon;
+            if (!b.oturuyor || b.bakildi || b.agirlik < 0.95 || uz < b.bakmaYeri * 0.3 || uz > b.bakmaYeri) continue;
+            b.bakildi = true;
+            adimlar = adimlar.slice(0, ai).concat([{ k: "dur", poz: "bak", sure: 2.6, kime: b }], adimlar.slice(ai));
+            st = 0;
+            return true;
+        }
+        return false;
+    }
+
     // ---- başlat / ilerlet (Canlilar.qml çağırır) ----
     function basla() {
         if (!hazir) return false;
@@ -236,6 +257,7 @@ Item {
         if (s.k === "bekle") { if (st >= s.sure) sonraki(); }
         else if (s.k === "f") { s.f(); if (adimlar[ai] === s) sonraki(); }
         else if (s.k === "don") { yon = s.yon; sonraki(); }
+        else if ((s.k === "yuru" || s.k === "oyuru") && baykusaBak()) {}
         else if (s.k === "yuru" || s.k === "oyuru") {
             var on = s.k === "oyuru";
             var hiz = s.hiz * (on ? hh : 1) * (0.85 + 0.15 * Math.sin(st * 0.9));
@@ -262,7 +284,7 @@ Item {
             var p = s.poz, k = Math.min(1, st / s.sure);
             if (p === "esne" || p === "aya") { hedefBas = -32; hedefAgiz = Math.sin(Math.PI * Math.min(1, st / Math.min(3.2, s.sure))); }
             else if (p === "kokla") hedefBas = s.yukari ? -14 + 5 * Math.sin(st * 6) : 26 + 5 * Math.sin(st * 7);
-            else if (p === "bak") hedefBas = -4;
+            else if (p === "bak") hedefBas = s.kime !== undefined ? -20 : -4;
             else if (p === "ye") hedefBas = 30 + 6 * Math.sin(st * 9);
             else if (p === "pati") {
                 hedefBas = 20; hedefPati = Math.abs(Math.sin(st * 3.2));

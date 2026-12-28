@@ -29,7 +29,11 @@ layout(std140, binding = 0) uniform buf {
     vec4 mevA;          // v8 mevsim: kar (yer), agacKar (ağaç, çatı), yesil (çimen), yaprak (huşların yaprağı)
     vec4 mevB;          // v8 mevsim: sari (sonbahar rengi), camur, parca (göl buzu), buz
 };
-const float S = 1.3;    // kulübe ölçeği (Hayat.qml ile aynı)
+// v8.3: ağaçlar ve kulübe önceden çizilmiş resimlerden (resim/). Resimler renk değil malzeme taşır:
+// ağaçta R ışık, G erime/dökülme sırası, B kabuk; kar ayrı karoda. Renkler, mevsim ve gece burada verilir.
+layout(binding = 1) uniform sampler2D onCamTex;    // öndeki iki çam: dal, kar, dal, kar
+layout(binding = 2) uniform sampler2D ormanTex;    // 16 x 3 karo: 10 çam ve 2 kuru ağaç (dal, kar), 6 huş (dal, yaprak, kar)
+layout(binding = 3) uniform sampler2D kulubeTex;   // kulübe, karı; altında odun yığını ve karı
 
 // Rastgelelik: tamsayı permütasyonu (yalnız tam sayılarla, kesin işlem). v2'deki sin() tabanlı
 // karıştırıcı NVIDIA kartlarda komşu hücrelerde farklı yuvarlanıp kopukluk yapıyordu: dağlarda
@@ -84,38 +88,88 @@ vec3 ufukRengi() {
     return mix(c, mix(vec3(0.70, 0.73, 0.78), vec3(0.20, 0.22, 0.27), gece), bulut * 0.55);
 }
 
-// Bir sıra çam: x = koverage, y = kar. base: ağaçların dibi, w: hücre genişliği.
-vec2 camSirasi(vec2 p, float base, float w, float hMin, float hMax, float seed, float bosluk, float cx0, float cxR, float cx2, float cxR2, float husOran) {
+
+// ön-çarpımlı doku örneğini ayırır: rgb kanallar, a örtü
+vec4 ayir(vec4 c) { return vec4(c.rgb / max(c.a, 0.004), c.a); }
+void over(inout vec4 o, vec3 c, float a) {
+    a = clamp(a, 0.0, 1.0);
+    o += vec4(c * a, a) * (1.0 - o.a);
+}
+// kar karosunun örtüsü: eşiği düşük yamalar önce erir
+float karOrtu(vec4 k, float miktar) { return k.a * smoothstep(k.g - 0.07, k.g + 0.07, miktar * 1.16 - 0.08); }
+vec3 karTon(float isik) {
+    vec3 c = mix(vec3(0.925, 0.937, 0.957), vec3(0.47, 0.52, 0.61), gece) * mix(1.0, 0.92, bulut);
+    return c * mix(mix(vec3(0.60, 0.66, 0.76), vec3(0.48, 0.52, 0.60), gece), vec3(1.03), isik);
+}
+// iğne ve kabuk rengi (ışığa göre); yakin: ön plan ağacı biraz daha koyu ve doygun
+vec3 camTon(vec3 k, float yakin) {
+    vec3 ku = mix(vec3(0.085, 0.115, 0.135), vec3(0.036, 0.046, 0.062), gece);
+    vec3 ac = mix(vec3(0.33, 0.41, 0.41), vec3(0.135, 0.170, 0.205), gece);
+    ku = mix(ku, mix(vec3(0.075, 0.120, 0.115), vec3(0.034, 0.050, 0.056), gece), mevA.z);
+    ac = mix(ac, mix(vec3(0.35, 0.47, 0.37), vec3(0.135, 0.185, 0.185), gece), mevA.z);
+    vec3 ig = mix(ku, ac, pow(clamp(k.r, 0.0, 1.0), 1.25) * mix(0.85, 1.0, yakin)) * (0.93 + 0.14 * k.g);
+    vec3 kb = mix(mix(vec3(0.11, 0.09, 0.09), vec3(0.040, 0.038, 0.047), gece), mix(vec3(0.50, 0.41, 0.36), vec3(0.200, 0.185, 0.205), gece), k.r);
+    return mix(ig, kb, k.b);
+}
+// ormandan bir karo: q.x -1..1 yarım genişlik, q.y 0 dip 1 tepe
+vec4 karo(float no, vec2 q, float lod) {
+    vec2 t = vec2(clamp(q.x * 0.5 + 0.5, 0.02, 0.98), clamp(1.0 - q.y, 0.01, 0.995));
+    return ayir(textureLod(ormanTex, (vec2(mod(no, 16.0), floor(no / 16.0)) + t) / vec2(16.0, 3.0), lod));
+}
+// Bir sıra ağaç, ön-çarpımlı renk. Yerleri ve boyları v8'deki hesapla aynı (AyiOlayi.uzakCam aynısını
+// yapar); her ağaç 12 çam/kuru ve 6 huş çiziminden birini alır, yarısı aynadan.
+vec4 agacSirasi(vec2 p, float base, float w, float hMin, float hMax, float seed, float bosluk, float cx0, float cxR, float cx2, float cxR2, float husOran, float karK) {
     float cell = floor(p.x / w);
-    float cov = 0.0, snow = 0.0;
-    for (int k = -2; k <= 2; k++) {
-        float c = cell + float(k);
+    vec4 o = vec4(0.0);
+    float yap = mevA.w, sari = mevB.x;
+    for (int k = 0; k < 7; k++) {
+        float c = cell + (k == 0 ? 0.0 : (k == 1 ? 1.0 : (k == 2 ? -1.0 : (k == 3 ? 2.0 : (k == 4 ? -2.0 : (k == 5 ? 3.0 : -3.0))))));
         if (h2(vec2(c, seed * 4.0 + 1.0)) < bosluk) continue;
-        if (husOran > 0.0 && h2(vec2(c, seed * 4.0 + 7.0)) < husOran) continue;           // v8: bu hücrede huş var
+        bool hus = husOran > 0.0 && h2(vec2(c, seed * 4.0 + 7.0)) < husOran;
         float cx = (c + 0.5 + (h2(vec2(c, seed * 4.0 + 2.0)) - 0.5) * 0.7) * w;
         if ((cx > cx0 && cx < cxR) || (cx > cx2 && cx < cxR2)) continue;                   // bu aralığa ağaç koyma (kulübe / orta alan)
         float h = mix(hMin, hMax, h2(vec2(c, seed * 4.0 + 3.0))) * (0.72 + 0.56 * vnoise(c * 0.21 + seed * 0.37));
+        float hs = h2(vec2(c, seed * 4.0 + 5.0)), ay = h2(vec2(c, seed * 4.0 + 6.0)) < 0.5 ? -1.0 : 1.0;
+        if (hus) h *= 1.12;
         float t = (base - p.y) / h;                            // 0 dip, 1 tepe
-        if (t < -0.02 || t > 1.02) continue;
-        float tiers = 5.0 + floor(h2(vec2(c, seed * 4.0 + 5.0)) * 3.0);
-        float ft = fract(t * tiers);
-        float halfW = h * 0.21 * (1.0 - t) * (0.62 + 0.42 * (1.0 - ft));
-        float dx = p.x - cx;
-        float body = smoothstep(halfW + px, halfW - px, abs(dx)) * smoothstep(0.04, 0.06, t)
-                   * smoothstep(1.01, 0.99, t);
-        float trunk = smoothstep(h * 0.03 + px, h * 0.03 - px, abs(dx)) * step(t, 0.07) * step(-0.02, t);
-        float cv = max(body, trunk);
-        // dalların üstünde kar: her katın üst yüzü, sağ (ay) tarafta biraz daha
-        float sn = body * smoothstep(0.20, 0.06, ft) * smoothstep(0.30 * halfW, 0.75 * halfW, abs(dx))
-                 * (0.55 + 0.45 * step(0.0, dx)) * step(0.12, t);
-        // v8: eriyen kar: dalların karı ağaçtan ağaca, kattan kata yamalı kaybolur
-        sn *= smoothstep(-0.10, 0.10, mevA.y * 1.2 - 0.1 - 0.9 * h2(vec2(c * 3.0 + floor(t * tiers), seed)));
-        cov = max(cov, cv);
-        snow = max(snow * (1.0 - cv), sn);
+        float dx = (p.x - cx) / (h * 0.25) * ay * mix(0.92, 1.12, h2(vec2(c, seed * 4.0 + 8.0)));
+        if (t < 0.0 || t > 0.995 || abs(dx) > 0.98) continue;
+        float lod = max(0.0, log2(256.0 * px / h) - 0.35);
+        if (!hus) {
+            // on iki çizimden biri; kuru ağaçlar seyrek
+            float v = hs < 0.045 ? 10.0 : (hs < 0.08 ? 11.0 : floor((hs - 0.08) / 0.92 * 9.999));
+            vec4 b = karo(v * 2.0, vec2(dx, t), lod), kr = karo(v * 2.0 + 1.0, vec2(dx, t), lod);
+            over(o, karTon(kr.r), karOrtu(kr, karK));
+            over(o, camTon(b.rgb, 0.0) * (0.88 + 0.24 * h2(vec2(c, seed * 4.0 + 9.0))), b.a);
+        } else {
+            float v = 24.0 + 3.0 * floor(hs * 5.999), ht = h2(vec2(c, seed * 4.0 + 9.0));
+            vec4 b = karo(v, vec2(dx, t), lod), y = karo(v + 1.0, vec2(dx, t), lod), kr = karo(v + 2.0, vec2(dx, t), lod);
+            // yaprak: açarken ve dökülürken sırası gelen kümeler; tomurcuk, yaz yeşili, sarı / turuncu / kızıl
+            vec3 tom = vec3(0.60, 0.70, 0.36), yaz = vec3(0.33, 0.46, 0.27);
+            vec3 son = ht < 0.45 ? vec3(0.86, 0.64, 0.22) : (ht < 0.80 ? vec3(0.82, 0.44, 0.17) : vec3(0.69, 0.26, 0.18));
+            vec3 yc = mix(mix(tom, yaz, smoothstep(0.30, 0.85, yap) * (1.0 - sari)), son, smoothstep(0.05, 0.6, sari));
+            yc = mix(yc, yc * vec3(1.10, 0.94, 0.85), y.b * sari);
+            float ya = y.a * smoothstep(y.g - 0.08, y.g + 0.08, yap * 1.18 - 0.09);
+            over(o, yc * (0.45 + 0.85 * y.r) * mix(vec3(1.0), vec3(0.29, 0.31, 0.36), gece), ya);
+            over(o, karTon(0.9), kr.a * smoothstep(kr.g - 0.07, kr.g + 0.07, mevA.y * 1.16 - 0.08) * 0.85);
+            vec3 beyaz = mix(vec3(0.12, 0.11, 0.11), vec3(0.92, 0.92, 0.89), b.r) * mix(vec3(1.0), vec3(0.40, 0.42, 0.47), gece);
+            vec3 dal = mix(vec3(0.22, 0.18, 0.17), vec3(0.45, 0.38, 0.35), b.r) * mix(vec3(1.0), vec3(0.36, 0.37, 0.42), gece);
+            over(o, mix(dal, beyaz, b.b), b.a);
+        }
+        if (o.a > 0.995) break;
     }
-    return vec2(cov, snow);
+    return o;
 }
-
+// öndeki çamlar. tur 0: sincabın çamı, 1: arkasındaki; ay -1 aynadan
+void onCam(inout vec4 o, vec2 p, float cx, float base, float h, float tur, float ay) {
+    vec2 q = vec2((p.x - cx) * ay / h * (1536.0 / 832.0) + 0.5, 1.0 - (base - p.y) / h);
+    if (q.x < 0.002 || q.x > 0.998 || q.y < 0.0 || q.y > 1.0) return;
+    float lod = max(0.0, log2(1536.0 * px / h) - 0.3);
+    vec4 b = ayir(textureLod(onCamTex, vec2((q.x + tur * 2.0) * 0.25, q.y), lod));
+    vec4 k = ayir(textureLod(onCamTex, vec2((q.x + tur * 2.0 + 1.0) * 0.25, q.y), lod));
+    over(o, karTon(k.r) * 0.96, karOrtu(k, mevA.y));
+    over(o, camTon(b.rgb, 1.0) * mix(1.0, 0.86, tur), b.a);
+}
 
 // ---------------- v8: mevsim yardımcıları ----------------
 // Kar örtüsü maskesi: yerin bir noktası karla örtülü mü (1) değil mi (0). Kar azaldıkça yamalar
@@ -164,64 +218,6 @@ vec3 yerRengi(vec2 q, vec3 karRengi, float yakin) {
     float kenar = m * (1.0 - m) * 4.0;
     return mix(z * (1.0 - 0.18 * kenar), karRengi, m);
 }
-// Huş ağaçları (ön sıradaki ormanın arasında). Çıktı ön-çarpımsız renk ve örtü.
-vec4 husSirasi(vec2 p, float base, float w, float hMin, float hMax, float seed, float bosluk, float oran, float cx0, float cxR) {
-    float cell = floor(p.x / w);
-    vec4 o = vec4(0.0);
-    float yap = mevA.w, sari = mevB.x;
-    for (int k = -2; k <= 2; k++) {
-        float c = cell + float(k);
-        if (h2(vec2(c, seed * 4.0 + 1.0)) < bosluk) continue;
-        if (h2(vec2(c, seed * 4.0 + 7.0)) >= oran) continue;
-        float cx = (c + 0.5 + (h2(vec2(c, seed * 4.0 + 2.0)) - 0.5) * 0.7) * w;
-        if (cx > cx0 && cx < cxR) continue;
-        float h = mix(hMin, hMax, h2(vec2(c, seed * 4.0 + 3.0))) * (0.72 + 0.56 * vnoise(c * 0.21 + seed * 0.37)) * 1.05;
-        float t = (base - p.y) / h;
-        if (t < -0.02 || t > 1.05) continue;
-        float dx = p.x - cx;
-        float hs = h2(vec2(c, seed * 4.0 + 9.0));
-        // gövde: ince, beyaz, koyu lekeli
-        float gw = h * 0.022;
-        float govde = smoothstep(gw + px, gw - px, abs(dx)) * step(-0.02, t) * step(t, 0.86);
-        float lekeG = step(0.72, n2(vec2(c * 7.0, t * 40.0)));
-        vec3 govdeC = mix(mix(vec3(0.80, 0.80, 0.78), vec3(0.34, 0.35, 0.37), gece), mix(vec3(0.20, 0.19, 0.19), vec3(0.07, 0.07, 0.08), gece), lekeG);
-        // taç: yukarıda dar, ortada geniş, tırtıklı kenarlı damla
-        vec2 tq = vec2(dx / (h * 0.25), (t - 0.62) / 0.40);
-        float r = length(tq) - (0.82 + 0.25 * (n2(vec2(c * 3.0 + atan(tq.y, tq.x) * 2.0, 1.0)) - 0.5));
-        float tac = smoothstep(0.08, -0.08, r) * step(0.20, t);
-        // yaprak yoğunluğu: dökülürken / açarken seyrek benekler
-        float ben = n2(vec2(p.x / (h * 0.045), p.y / (h * 0.045)) + c);
-        float dolu = smoothstep(1.0 - yap * 1.15, 1.06 - yap * 1.15, ben) * tac;
-        // çıplak dallar: ince, soluk bir ağ (kışın ve yaprak açmadan)
-        float dal = tac * 0.30 * (1.0 - dolu) * smoothstep(0.35, 0.65, n2(vec2(p.x / (h * 0.02), p.y / (h * 0.05)) + c * 5.0));
-        // renk: tomurcuk (açık sarı-yeşil), yaz yeşili, sonbahar (ağaca göre sarı, turuncu, kızıl)
-        vec3 tom = vec3(0.60, 0.70, 0.40), yaz = vec3(0.30, 0.42, 0.27);
-        vec3 son = hs < 0.45 ? vec3(0.86, 0.68, 0.26) : (hs < 0.80 ? vec3(0.84, 0.46, 0.18) : vec3(0.70, 0.25, 0.19));
-        vec3 yc = mix(tom, yaz, smoothstep(0.30, 0.85, yap) * (1.0 - sari));
-        yc = mix(yc, son, smoothstep(0.05, 0.6, sari));
-        yc *= mix(1.0, 0.30, gece) * (0.85 + 0.25 * n2(vec2(p.x / (h * 0.03), p.y / (h * 0.03))));
-        vec3 dalC = mix(vec3(0.42, 0.38, 0.36), vec3(0.13, 0.12, 0.13), gece);
-        // dallardaki kar (kışın)
-        float sk = dal * step(0.55, n2(vec2(p.x / (h * 0.03), p.y / (h * 0.02)))) * mevA.y;
-        vec3 karC = mix(vec3(0.92, 0.93, 0.95), vec3(0.47, 0.52, 0.61), gece);
-        vec4 kat = vec4(0.0);
-        kat.rgb = govdeC; kat.a = govde;
-        vec3 tc = mix(dalC, karC, sk / max(dal, 0.001));
-        float ta = max(dolu, dal);
-        vec3 tcc = dolu > dal ? yc : tc;
-        // taç gövdenin önünde
-        vec3 cc = mix(kat.rgb, tcc, ta);
-        float ca = max(kat.a, ta);
-        o.rgb = mix(o.rgb, cc, ca * (1.0 - o.a));
-        o.a = max(o.a, ca);
-    }
-    return o;
-}
-
-void over(inout vec4 o, vec3 c, float a) {
-    a = clamp(a, 0.0, 1.0);
-    o += vec4(c * a, a) * (1.0 - o.a);
-}
 
 void main() {
     vec2 uv = vec2(mix(bandX0, bandX1, qt_TexCoord0.x), mix(bandY0, bandY1, qt_TexCoord0.y));
@@ -234,26 +230,19 @@ void main() {
     // renk paletleri (gündüz / gece)
     vec3 kayaG = vec3(0.42, 0.48, 0.58), kayaN = vec3(0.20, 0.23, 0.29);
     vec3 karG = vec3(0.925, 0.937, 0.957), karN = vec3(0.47, 0.52, 0.61);
-    vec3 camG = vec3(0.18, 0.21, 0.26), camN = vec3(0.085, 0.10, 0.125);
     vec3 kaya = mix(kayaG, kayaN, gece);
     vec3 kar = mix(karG, karN, gece) * mix(1.0, 0.92, bulut);
-    vec3 cam = mix(camG, camN, gece);
-    // v8: yazın çamlar biraz daha yeşil
-    cam = mix(cam, mix(vec3(0.17, 0.24, 0.22), vec3(0.075, 0.105, 0.10), gece), mevA.z * 0.45);
     float agacKar = mevA.y;
 
     vec4 outc = vec4(0.0);
     // önden arkaya: ilk opak olan kazanır; "over" ile birleştiriyoruz
 
-    // ---------- 1) ön plan çamları (sağ ve sol kenar) ----------
-    if (uv.x > 0.82 || uv.x < 0.09) {
-        vec2 t = camSirasi(p, 1.06, 0.075, 0.36, 0.58, 41.0, 0.12, 0.035 * aspect, 0.885 * aspect, -99.0, -98.0, 0.0);
-        // v8: karsız mevsimde düz siluet kalmasın: hafif iğne dokusu ve aşağı doğru koyulaşma
-        float dok = n2(vec2(p.x * 70.0, uv.y * 150.0)) * 0.6 + n2(vec2(p.x * 18.0, uv.y * 40.0)) * 0.4;
-        vec3 ci = cam * 0.8 * mix(1.0, (0.80 + 0.42 * dok) * (1.12 - 0.22 * uv.y), 1.0 - agacKar);
-        vec3 c = mix(ci, kar * 0.95, t.y * 0.8);
-        over(outc, c, t.x);
-    }
+    // ---------- 1) ön plan çamları (sağda iki büyük, sol kenarda küçük bir tane) ----------
+    // yerleri SincapOlayi.buyukCam ile aynı
+    if (uv.x > 0.80) {
+        onCam(outc, p, 0.9055 * aspect, 1.06, 0.507, 0.0, 1.0);
+        onCam(outc, p, 0.9620 * aspect, 1.06, 0.440, 1.0, 1.0);
+    } else if (uv.x < 0.06 && !(yalnizOrman > 1.5)) onCam(outc, p, -0.006 * aspect, 1.06, 0.215, 1.0, -1.0);
 
     // v6: 2 ise yalnızca sağdaki ön plan çamları (kıyıdan geçen tilki, geyik ve kar motosikletinin önüne)
     if (yalnizOrman > 1.5) {
@@ -277,70 +266,24 @@ void main() {
     // ---------- 3) kulübe ve çevresi ----------
     float cx = cabX * aspect;
     float yB = yH + 0.003;                     // kulübenin tabanı
-    float yG = yB + 0.0045;                    // önündeki zemin (adamın yürüdüğü çizgi)
-    {
-        float dx = x - cx;
-        vec3 ahsap = mix(vec3(0.33, 0.31, 0.33), vec3(0.16, 0.15, 0.17), gece);
-        vec3 cam = mix(vec3(0.30, 0.34, 0.42), vec3(0.07, 0.08, 0.10), gece);   // sönük pencere camı
-        // kesme kütüğü (adam üstünde odun yarar)
-        float ku = step(abs(x - (cx - 0.075)), 0.0052) * step(yG - 0.0062, uv.y) * step(uv.y, yG + 0.0004);
-        float kuUst = step(abs(x - (cx - 0.075)), 0.0052) * step(yG - 0.0066, uv.y) * step(uv.y, yG - 0.0058);
-        over(outc, kar * 0.95, kuUst * smoothstep(0.3, 0.7, agacKar));
-        over(outc, ahsap * 1.45, kuUst * (1.0 - smoothstep(0.3, 0.7, agacKar)));
-        over(outc, ahsap * 1.15, ku);
-        // odun yığını: sol duvarın dibinde, saçağın altında, kesik uçları görünen kütükler
         {
-            vec2 q = vec2(x - (cx - 0.0455), yB - uv.y);         // q.y yukarı pozitif
-            float yigin = step(abs(q.x), 0.0068) * step(0.0, q.y) * step(q.y, 0.0125 - 0.25 * abs(q.x));
-            vec2 g = vec2(q.x / 0.0034, q.y / 0.0031);
-            vec2 gc = vec2(fract(g.x + 0.5 * mod(floor(g.y), 2.0)), fract(g.y)) - 0.5;
-            float uc = smoothstep(0.50, 0.38, length(gc));
-            vec3 odun = mix(ahsap * 1.5, mix(vec3(0.62, 0.52, 0.42), vec3(0.28, 0.24, 0.21), gece), uc);
-            yigin *= 1.0 - yiginDagik;
-            over(outc, odun, yigin);
-            float yiginKar = step(abs(q.x), 0.0062) * step(0.0125 - 0.25 * abs(q.x), q.y) * step(q.y, 0.0142 - 0.25 * abs(q.x));
-            over(outc, kar, yiginKar * (1.0 - yiginDagik) * smoothstep(0.3, 0.7, agacKar));
-        }
-        // baca
-        float baca = step(cx + 0.011 * S, x) * step(x, cx + 0.018 * S) * step(yB - 0.060 * S, uv.y) * step(uv.y, yB - 0.040 * S);
-        float bacaKar = step(cx + 0.010 * S, x) * step(x, cx + 0.019 * S) * step(yB - 0.063 * S, uv.y) * step(uv.y, yB - 0.059 * S);
-        // çatı: üçgen alınlık (ahşap) ve iki eğim boyunca kalın kar
-        float ty = (yB - 0.029 * S - uv.y) / (0.026 * S);
-        float catiW = 0.039 * S * (1.0 - ty);
-        float ucgen = smoothstep(catiW + px, catiW - px, abs(dx)) * step(0.0, ty) * step(ty, 1.0);
-        float karCati = ucgen * step(catiW - abs(dx), 0.0100 * S);
-        float sacak = step(abs(dx), 0.039 * S) * step(yB - 0.032 * S, uv.y) * step(uv.y, yB - 0.028 * S);
-        // çatı penceresi (yatak odası) alınlıkta
-        vec2 lw = abs(vec2(x, uv.y) - vec2(cx, yB - 0.038 * S));
-        float catiPen = step(lw.x, 0.0040 * S) * step(lw.y, 0.0045 * S);
-        // gövde, pencere, kapı
-        float govde = step(abs(dx), 0.030 * S) * step(yB - 0.030 * S, uv.y) * step(uv.y, yB);
-        vec2 wd = abs(vec2(x, uv.y) - vec2(cx - 0.012 * S, yB - 0.016 * S));
-        float pen = step(wd.x, 0.0065 * S) * step(wd.y, 0.0075 * S);
-        float pc = step(wd.x, 0.0075 * S) * step(wd.y, 0.0085 * S);                    // pencere çerçevesi
-        float kapi = step(cx + 0.008 * S, x) * step(x, cx + 0.018 * S) * step(yB - 0.021 * S, uv.y) * step(uv.y, yB);
-        float kutuk = 0.82 + 0.18 * step(0.5, fract((yB - uv.y) / (0.005 * S)));
-
-        // v8: çatının karı yamalı erir; altında koyu kiremit tahtalar
-        float catiKarM = smoothstep(-0.08, 0.08, agacKar * 1.25 - 0.12 - n2(vec2(x * 160.0, uv.y * 300.0)));
-        vec3 kiremit = mix(vec3(0.30, 0.24, 0.23), vec3(0.12, 0.10, 0.10), gece) * (0.85 + 0.15 * step(0.5, fract((yB - uv.y) / (0.0035 * S))));
-        over(outc, mix(ahsap * 0.85, kar * 1.02, smoothstep(0.3, 0.7, agacKar)), bacaKar);
-        over(outc, ahsap * 0.85, baca);
-        over(outc, mix(kiremit, kar * mix(0.93, 1.05, step(0.0, dx)), catiKarM), karCati);
-        if (ucgen > 0.5) {
-            vec3 c = ahsap * (0.80 + 0.12 * step(0.5, fract(x / (0.004 * S))));        // dikey tahtalar
-            c = mix(c, ahsap * 0.40, step(lw.x, 0.0050 * S) * step(lw.y, 0.0055 * S));
-            c = mix(c, cam, catiPen);
-            over(outc, c, 1.0);
-        }
-        over(outc, mix(ahsap * 0.60, kar * 0.98, smoothstep(0.3, 0.7, agacKar)), sacak * step(yB - 0.032 * S, uv.y) * step(uv.y, yB - 0.0305 * S));
-        over(outc, ahsap * 0.45, sacak);
-        if (govde > 0.5) {
-            vec3 c = ahsap * kutuk;
-            c = mix(c, ahsap * 0.40, pc);
-            c = mix(c, cam, pen);
-            c = mix(c, ahsap * 0.30, kapi);
-            over(outc, c, 1.0);
+        // v8.3: kulübe, kesme kütüğü ve odun yığını resimden; kar ayrı karoda, mevsimle erir
+        vec2 q = vec2(x - cx + 0.088, uv.y - (yB - 0.090)) * 6400.0;
+        if (q.x > 1.0 && q.x < 1021.0 && q.y > 1.0 && q.y < 626.0) {
+            const vec2 boy = vec2(2046.0, 787.0);
+            float lod = max(0.0, log2(6400.0 * px) - 0.4);
+            vec3 isik = mix(vec3(1.0), vec3(0.40, 0.41, 0.47), gece) * mix(1.0, 0.94, bulut);
+            vec4 k = ayir(textureLod(kulubeTex, (q + vec2(1023.0, 0.0)) / boy, lod));
+            over(outc, karTon(k.r), karOrtu(k, agacKar));
+            vec4 b = ayir(textureLod(kulubeTex, q / boy, lod));
+            over(outc, b.rgb * isik, b.a);
+            if (yiginDagik < 0.5 && q.x > 211.0 && q.x < 320.0 && q.y > 447.0 && q.y < 588.0) {
+                vec2 y = q - vec2(211.0, 447.0) + vec2(8.0, 635.0);
+                k = ayir(textureLod(kulubeTex, (y + vec2(128.0, 0.0)) / boy, lod));
+                over(outc, karTon(k.r), karOrtu(k, agacKar));
+                b = ayir(textureLod(kulubeTex, y / boy, lod));
+                over(outc, b.rgb * isik, b.a);
+            }
         }
     }
 
@@ -364,13 +307,13 @@ void main() {
     // ---------- 4) uzak kıyıdaki orman (iki sıra) ----------
     if (uv.y < yM + 0.002) {
         // v8: ön sıradaki ağaçların yaklaşık dörtte biri huş
-        vec4 hus = husSirasi(p, yH + 0.004, 0.0105, 0.022, 0.052, 7.0, 0.18, 0.26, cx - 0.098, cx + 0.115);
-        vec2 on = camSirasi(p, yH + 0.004, 0.0105, 0.022, 0.052, 7.0, 0.18, cx - 0.098, cx + 0.115, -99.0, -98.0, 0.26);
-        over(outc, mix(cam, kar * 0.9, on.y * 0.7), on.x);
-        over(outc, hus.rgb, hus.a);
-        vec2 ark = camSirasi(p, yH - 0.006, 0.0085, 0.018, 0.042, 19.0, 0.10, cx + 0.06, cx + 0.105, cx - 0.100, cx - 0.052, 0.0);
-        vec3 arkC = mix(mix(cam, kar * 0.85, ark.y * 0.5), ufuk, 0.18);
-        over(outc, arkC, ark.x);
+        vec4 on = agacSirasi(p, yH + 0.004, 0.0105, 0.022, 0.052, 7.0, 0.18, cx - 0.098, cx + 0.115, -99.0, -98.0, 0.26, agacKar);
+        outc += on * (1.0 - outc.a);
+        if (outc.a < 0.995) {
+            vec4 ark = agacSirasi(p, yH - 0.006, 0.0085, 0.018, 0.042, 19.0, 0.10, cx + 0.06, cx + 0.105, cx - 0.100, cx - 0.052, 0.0, agacKar);
+            ark.rgb = mix(ark.rgb, ufuk * ark.a, 0.24);
+            outc += ark * (1.0 - outc.a);
+        }
     }
 
     // ---------- 5) kıyıdaki kar şeridi ----------

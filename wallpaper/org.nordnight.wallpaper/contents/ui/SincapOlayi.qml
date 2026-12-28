@@ -155,36 +155,21 @@ Item {
     function ct(ad, f) { return function () { return so.cit ? so.cit.nokta(ad, f, so) : null; }; }
     function pn(ad, f) { return function () { return so.pilNokta(ad, f); }; }
 
-    // Ön plan çamları (land.frag'deki hesabın aynısı): sağdaki en büyük çam ve dalları
-    function perm(x) { return ((x * 34.0 + 1.0) * x) % 289.0; }
-    function md(a, m) { return a - m * Math.floor(a / m); }
-    function h1(n) { n = md(Math.floor(n), 289.0); return md(perm(md(perm(n) + 31.0, 289.0)), 289.0) / 289.0; }
-    function vnoise(x) { var i = Math.floor(x), f = x - i; f = f * f * (3 - 2 * f); return h1(i) + (h1(i + 1) - h1(i)) * f; }
-    function pm(x) { return md((x * 34.0 + 1.0) * x, 289.0); }
-    function h2(px, py) { px = md(Math.floor(px), 289.0); py = md(Math.floor(py), 289.0); return pm(md(pm(md(pm(px) + py, 289.0)) + 13.0, 289.0)) / 289.0; }
+    // Ön plandaki büyük çam (yeri ve boyu land.frag'deki onCam ile aynı) ve sola uzanan dalı. Dalın
+    // noktaları resmi çizen programdan: [gövdeden uzaklık, dipten yükseklik], çamın boyu biriminde.
+    readonly property var dalNokta: [[0.0005, 0.416], [-0.0231, 0.4162], [-0.0468, 0.4141], [-0.0705, 0.4121], [-0.0941, 0.4107], [-0.1178, 0.4103], [-0.1414, 0.4099], [-0.1651, 0.4114], [-0.1887, 0.4126]]
     function buyukCam() {
-        var asp = ww / Math.max(1, hh), w = 0.075, seed = 41.0, en = null;
-        for (var c = Math.floor(0.80 * asp / w) - 2; c < Math.floor(asp / w) + 3; c++) {
-            if (h2(c, seed * 4 + 1) < 0.12) continue;
-            var cx = (c + 0.5 + (h2(c, seed * 4 + 2) - 0.5) * 0.7) * w;
-            if (cx < 0.885 * asp || cx > 0.985 * asp) continue;
-            var h = (0.36 + 0.22 * h2(c, seed * 4 + 3)) * (0.72 + 0.56 * vnoise(c * 0.21 + seed * 0.37));
-            var kat = 5 + Math.floor(h2(c, seed * 4 + 5) * 3);
-            if (!en || h > en.h) en = { cx: cx * hh, h: h * hh, kat: kat };
-        }
-        if (!en) en = { cx: ww * 0.92, h: hh * 0.5, kat: 6 };
-        // sincabın oturacağı kat: dalın ucu ekranın 0,80-0,88'i arasında
-        var secilen = 2;
-        for (var k = 1; k < en.kat; k++) {
-            var y = hh * 1.06 - en.h * k / en.kat;
-            if (y > hh * 0.80 && y < hh * 0.885) { secilen = k; break; }
-        }
-        en.k = secilen;
-        en.dalY = hh * 1.06 - en.h * secilen / en.kat;
-        en.dalW = en.h * 0.21 * (1 - secilen / en.kat) * 1.04;          // dalın gövdeden ucuna
-        return en;
+        var h = 0.507 * hh;
+        return { cx: 0.9055 * ww, h: h, kat: 14, dalW: 0.196 * h, dalY: hh * 1.06 - 0.4125 * h };
     }
-    function dal(cam, f) { return sabit(cam.cx - cam.dalW * f, cam.dalY - 1); }
+    // dalın üstünde bir nokta (f: 0 gövde, 1 uç); kışın dalın karına basar
+    function dal(cam, f) {
+        return function () {
+            var n = so.dalNokta.length - 1, q = Math.max(0, Math.min(0.999, f)) * n, i = Math.floor(q), k = q - i;
+            var a = so.dalNokta[i], c = so.dalNokta[i + 1];
+            return { x: cam.cx + (a[0] + (c[0] - a[0]) * k) * cam.h, y: so.hh * 1.06 - (a[1] + (c[1] - a[1]) * k) * cam.h - so.hh * (0.0012 + 0.0040 * so.agacKar) };
+        };
+    }
 
     // ---------- duruş (yumuşakça değişir) ----------
     property real gorunur: 0
@@ -349,7 +334,7 @@ Item {
             { k: "kos", p: kar(dip - hh * 0.03), kar: true },
             { k: "dur", sure: 0.6, poz: "bak" },
             { k: "atla", p: kar(dip), yuk: 0.006, kar: true },
-            { k: "tirman", p: dal(cam, 0.25) },
+            { k: "tirman", p: dal(cam, 0.03) },
             { k: "kos", p: dal(cam, 0.55) },
             { k: "dur", sure: rnd(1.0, 2.0), poz: "bak" },
             { k: "f", f: function () { var u = dal(cam, 0.55)(); so.karSilkele(u.x, u.y, 8); } },

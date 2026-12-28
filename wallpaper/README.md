@@ -8,5 +8,6 @@ See the [main README](../README.md) for features and the one-line install.
 ./uninstall.sh        # remove it and go back to your previous wallpaper
 ```
 
-The plugin itself is in `org.nordnight.wallpaper/` (QML + GLSL shaders; the `.qsb` files are the
-compiled shaders; if you edit a `.frag`, rebuild its `.qsb` with Qt's `qsb` tool, e.g. `pyside6-qsb`).
+The plugin itself is in `org.nordnight.wallpaper/` (QML + GLSL shaders, plus the pre-drawn trees and
+cabin in `contents/ui/resim/`; the `.qsb` files are the compiled shaders; if you edit a `.frag`, rebuild
+its `.qsb` with Qt's `qsb` tool, e.g. `pyside6-qsb`).

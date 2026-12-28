@@ -1,5 +1,6 @@
 import QtQuick
 import org.kde.plasma.plasma5support as P5Support
+import "Ahsap.js" as T
 
 // Nord Gece v3: ön plandaki karda, sol altta, hafif eğri bir ahşap tabela. Üstüne tebeşirle işlemci,
 // ekran kartı, bellek ve ağ yazılı; köşesindeki demir kola asılı fener VPN'i gösterir:
@@ -113,7 +114,7 @@ Item {
     // ---------- renkler ----------
     function karis(c1, c2, k) { return Qt.rgba(c1.r + (c2.r - c1.r) * k, c1.g + (c2.g - c1.g) * k, c1.b + (c2.b - c1.b) * k, 1); }
     readonly property real g2: Math.round(gece * 10) / 10        // renkler adım adım değişsin, tuval az yeniden çizilsin
-    readonly property color ahsap: karis(Qt.rgba(0.45, 0.38, 0.33, 1), Qt.rgba(0.22, 0.19, 0.18, 1), g2)
+    readonly property color ahsap: karis(Qt.rgba(0.47, 0.375, 0.315, 1), Qt.rgba(0.225, 0.185, 0.170, 1), g2)
     readonly property color kar: karis(Qt.rgba(0.925, 0.937, 0.957, 1), Qt.rgba(0.50, 0.55, 0.64, 1), g2)
     // v8: mevsim: kar azalınca üstündeki kar erir, dibindeki kar yığını çimen tümseğine döner
     property real karK: 1
@@ -162,25 +163,25 @@ Item {
     readonly property real tw: tb.ub * 0.215
     readonly property real th: tb.ub * 0.110
 
-    // zemindeki yumuşak gölge ve fenerin karda bıraktığı ışık
+    // zemindeki yumuşak gölge: tahtanın altında geniş ve soluk, her direğin dibinde küçük ve koyu
     Canvas {
         id: zemin
-        width: tb.ub * 0.30; height: tb.ub * 0.06
-        x: tb.tx + tb.tw / 2 - width / 2 + tb.ub * 0.01; y: tb.height - height * 0.62
-        opacity: 0.55
+        width: tb.ub * 0.32; height: tb.ub * 0.05
+        x: tb.tx + tb.tw / 2 - width / 2; y: tb.height - tb.ub * 0.012 - height / 2
         onWidthChanged: requestPaint()
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
-            ctx.save();
-            ctx.scale(1, height / width);
-            var r = width / 2;
-            var g = ctx.createRadialGradient(r, r, 0, r, r, r);
-            g.addColorStop(0.0, Qt.rgba(0.05, 0.06, 0.08, 0.55));
-            g.addColorStop(1.0, Qt.rgba(0.05, 0.06, 0.08, 0.0));
-            ctx.fillStyle = g;
-            ctx.fillRect(0, 0, width, width);
-            ctx.restore();
+            function leke(cx, gen, k, al) {
+                ctx.save(); ctx.translate(cx, height / 2); ctx.scale(1, k);
+                var g = ctx.createRadialGradient(0, 0, 0, 0, 0, gen);
+                g.addColorStop(0, Qt.rgba(0.05, 0.06, 0.08, al)); g.addColorStop(0.5, Qt.rgba(0.05, 0.06, 0.08, al * 0.45)); g.addColorStop(1, Qt.rgba(0.05, 0.06, 0.08, 0));
+                ctx.fillStyle = g; ctx.fillRect(-gen, -gen, gen * 2, gen * 2); ctx.restore();
+            }
+            var u = tb.ub, o = width / 2 - tb.tw / 2;
+            leke(width / 2, u * 0.150, 0.13, 0.26);
+            leke(o + u * 0.030, u * 0.036, 0.26, 0.40);
+            leke(o + tb.tw - u * 0.040, u * 0.036, 0.26, 0.40);
         }
     }
     Canvas {
@@ -230,88 +231,69 @@ Item {
             onDpChanged: requestPaint()
             onWidthChanged: requestPaint()
             onPaint: {
+                // v8.3: yuvarlak direkler, arkada eğik destekler, satır başına bir tahta; dipte zemine karışan
+                // kar (karsızken toprak, taş ve ot). Direklerin ve tahtanın yeri eskisiyle aynı.
                 var ctx = getContext("2d");
                 ctx.reset();
-                var A = a, K = k;
-                function rgb(c, m, al) { return Qt.rgba(Math.min(1, c.r * m), Math.min(1, c.g * m), Math.min(1, c.b * m), al === undefined ? 1 : al); }
-                // direkler
-                var dw = tb.ub * 0.013;
-                var d1 = tb.tx + tb.ub * 0.028, d2 = tb.tx + tb.tw - tb.ub * 0.028 - dw;
-                ctx.fillStyle = rgb(A, 0.80);
-                ctx.fillRect(d1, tb.ty - tb.ub * 0.032, dw, height - tb.ty + tb.ub * 0.02);
-                ctx.fillRect(d2, tb.ty + tb.ub * 0.01, dw, height - tb.ty);
-                ctx.fillStyle = rgb(A, 0.62);
-                ctx.fillRect(d1 + dw * 0.65, tb.ty - tb.ub * 0.032, dw * 0.35, height);
-                ctx.fillRect(d2 + dw * 0.65, tb.ty, dw * 0.35, height);
-                // fener kolu (sol direğin tepesinden sola uzanan demir)
-                ctx.strokeStyle = "#1f2229";
-                ctx.lineWidth = Math.max(2, tb.ub * 0.0028);
-                ctx.beginPath();
-                ctx.moveTo(d1 + dw / 2, tb.ty - tb.ub * 0.026);
-                ctx.lineTo(tb.tx - tb.ub * 0.020, tb.ty - tb.ub * 0.026);
-                ctx.moveTo(d1 + dw / 2, tb.ty - tb.ub * 0.010);
-                ctx.lineTo(tb.tx - tb.ub * 0.002, tb.ty - tb.ub * 0.026);
-                ctx.stroke();
-                // tahtalar (üç yatay tahta, çivili)
-                var n = 3, ph = tb.th / n;
-                for (var i = 0; i < n; i++) {
-                    var y = tb.ty + i * ph;
-                    var m = 0.92 + 0.10 * ((i * 7) % 3) / 2;
-                    ctx.fillStyle = rgb(A, m);
-                    ctx.fillRect(tb.tx, y, tb.tw, ph - Math.max(1, tb.ub * 0.0012));
-                    // damarlar
-                    ctx.strokeStyle = rgb(A, m * 0.78, 0.6);
-                    ctx.lineWidth = Math.max(1, tb.ub * 0.0007);
-                    for (var q = 0; q < 3; q++) {
-                        ctx.beginPath();
-                        var yy = y + ph * (0.25 + 0.25 * q) + Math.sin(i * 3 + q) * ph * 0.05;
-                        ctx.moveTo(tb.tx + tb.ub * 0.004, yy);
-                        ctx.bezierCurveTo(tb.tx + tb.tw * 0.35, yy - ph * 0.08, tb.tx + tb.tw * 0.6, yy + ph * 0.10, tb.tx + tb.tw - tb.ub * 0.004, yy - ph * 0.03);
-                        ctx.stroke();
-                    }
-                    // çiviler
-                    ctx.fillStyle = "#2b2f36";
-                    ctx.beginPath(); ctx.arc(d1 + dw / 2, y + ph / 2, tb.ub * 0.0016, 0, Math.PI * 2); ctx.fill();
-                    ctx.beginPath(); ctx.arc(d2 + dw / 2, y + ph / 2, tb.ub * 0.0016, 0, Math.PI * 2); ctx.fill();
+                var A = a, K = k, U = tb.ub, i;
+                var dw = U * 0.013, m1 = tb.tx + U * 0.028 + dw / 2, m2 = tb.tx + tb.tw - U * 0.028 - dw / 2;
+                var yb = height - U * 0.012, X = tb.tx, Y = tb.ty, W = tb.tw, H = tb.th;
+                // arkadan yere inen destekler
+                T.destek(ctx, m1 - U * 0.002, Y + H * 0.86, m1 - U * 0.027, yb - U * 0.001, U * 0.0076, A);
+                T.destek(ctx, m2 + U * 0.002, Y + H * 0.86, m2 + U * 0.027, yb - U * 0.001, U * 0.0076, A);
+                T.direk(ctx, m1, Y - U * 0.032, yb - U * 0.0005, dw * 1.12, A, 1, U);
+                T.direk(ctx, m2, Y - U * 0.006, yb - U * 0.0005, dw * 1.12, A, 2, U);
+                // iki direği bağlayan alt kiriş
+                T.tahta(ctx, m1 - U * 0.012, Y + H + U * 0.0085, m2 - m1 + U * 0.024, U * 0.0075, A, 11, U);
+                T.civi(ctx, m1, Y + H + U * 0.012, U); T.civi(ctx, m2, Y + H + U * 0.012, U);
+                // fener kolu: sol direğin tepesinden sola uzanan dövme demir, altında kıvrık payanda
+                ctx.strokeStyle = "#1f2229"; ctx.lineCap = "round";
+                ctx.lineWidth = Math.max(2, U * 0.0028);
+                ctx.beginPath(); ctx.moveTo(m1, Y - U * 0.026); ctx.lineTo(X - U * 0.0195, Y - U * 0.026); ctx.quadraticCurveTo(X - U * 0.0235, Y - U * 0.0262, X - U * 0.0230, Y - U * 0.0295); ctx.stroke();
+                ctx.lineWidth = Math.max(1.5, U * 0.0020);
+                ctx.beginPath(); ctx.moveTo(m1, Y - U * 0.006); ctx.bezierCurveTo(X + U * 0.018, Y - U * 0.007, X + U * 0.004, Y - U * 0.014, X - U * 0.001, Y - U * 0.026); ctx.stroke();
+                ctx.lineWidth = Math.max(1, U * 0.0015);
+                ctx.beginPath(); ctx.arc(X + U * 0.0165, Y - U * 0.0175, U * 0.0036, 0.4, Math.PI * 1.75); ctx.stroke();
+                // tahtanın arkasındaki koyuluk ve beş tahta (her satıra bir)
+                ctx.fillStyle = T.rgb(A, 0.24); ctx.fillRect(X + U * 0.002, Y + U * 0.002, W - U * 0.004, H - U * 0.004);
+                var n = 5, ph = H / n;
+                for (i = 0; i < n; i++) {
+                    T.tahta(ctx, X, Y + i * ph, W, ph - U * 0.0010, A, i * 3 + 5, U);
+                    // çiviler tahtanın iki ucunda (yazının altında kalıp rakamlara karışmasın)
+                    T.civi(ctx, X + U * 0.0045, Y + (i + 0.30) * ph, U); T.civi(ctx, X + U * 0.0060, Y + (i + 0.72) * ph, U);
+                    T.civi(ctx, X + W - U * 0.0058, Y + (i + 0.30) * ph, U); T.civi(ctx, X + W - U * 0.0044, Y + (i + 0.72) * ph, U);
                 }
-                // kenar çizgisi
-                ctx.strokeStyle = rgb(A, 0.45, 0.9);
-                ctx.lineWidth = Math.max(1, tb.ub * 0.0014);
-                ctx.strokeRect(tb.tx, tb.ty, tb.tw, tb.th);
-                // üst kenardaki kar (v8: karsız mevsimde yok)
                 if (kk > 0.45) {
-                ctx.fillStyle = rgb(K, 1.0);
-                ctx.beginPath();
-                ctx.moveTo(tb.tx - tb.ub * 0.003, tb.ty + tb.ub * 0.002);
-                for (var s = 0; s <= 20; s++) {
-                    var xx = tb.tx - tb.ub * 0.003 + (tb.tw + tb.ub * 0.006) * s / 20;
-                    var hh = tb.ub * (0.0045 + 0.0030 * Math.sin(s * 1.3) * Math.sin(s * 0.45) + 0.002 * Math.sin(s * 2.7));
-                    ctx.lineTo(xx, tb.ty - hh);
+                    T.karOrt(ctx, m1 - dw * 0.66, m1 + dw * 0.66, Y - U * 0.0305, U * 0.0062, K, 4, U);
+                    T.karOrt(ctx, X - U * 0.018, X + U * 0.012, Y - U * 0.0268, U * 0.0028, K, 5, U);
+                    T.karOrt(ctx, m1 + U * 0.010, m2 - U * 0.010, Y + H + U * 0.0092, U * 0.0034, K, 6, U);
+                    for (i = 0; i < 9; i++) T.sarkit(ctx, X + W * [0.04, 0.07, 0.12, 0.31, 0.35, 0.58, 0.63, 0.90, 0.955][i], Y + H - U * 0.0014, U * [0.006, 0.0095, 0.004, 0.005, 0.0075, 0.004, 0.006, 0.0085, 0.005][i], U);
                 }
-                ctx.lineTo(tb.tx + tb.tw + tb.ub * 0.003, tb.ty + tb.ub * 0.002);
-                ctx.closePath();
-                ctx.fill();
-                // kolun ve direk tepesinin üstünde biraz kar
-                ctx.fillRect(d1 - tb.ub * 0.001, tb.ty - tb.ub * 0.036, dw + tb.ub * 0.002, tb.ub * 0.005);
+                // dip
+                var G = T.rgb(K, 0.52);
+                T.tas(ctx, m2 - U * 0.019, yb + U * 0.0035, U * 0.0072, G, K, kk, U);
+                T.tas(ctx, m1 + U * 0.017, yb + U * 0.0040, U * 0.0058, G, K, kk, U);
+                T.yigin(ctx, m1 - U * 0.008, yb + U * 0.001, U * 0.042, U * (0.0055 + 0.0060 * kk), dp, true);
+                T.yigin(ctx, m2 + U * 0.009, yb + U * 0.001, U * 0.040, U * (0.0050 + 0.0060 * kk), dp, false);
+                T.tas(ctx, m1 - U * 0.021, yb + U * 0.0062, U * 0.0064, G, K, kk, U);
+                T.tas(ctx, m2 + U * 0.015, yb + U * 0.0068, U * 0.0050, G, K, kk, U);
+                if (kk < 0.6) {
+                    var ob = U * 0.019 * (1 - kk);
+                    T.ot(ctx, m1 + U * 0.0035, yb + U * 0.0050, U * 0.016, ob, dp, 1, U); T.ot(ctx, m1 - U * 0.012, yb + U * 0.0065, U * 0.013, ob * 0.75, dp, 2, U);
+                    T.ot(ctx, m2 - U * 0.0060, yb + U * 0.0055, U * 0.015, ob * 0.85, dp, 3, U); T.ot(ctx, m2 + U * 0.0065, yb + U * 0.0060, U * 0.016, ob, dp, 4, U);
+                    T.ot(ctx, m2 + U * 0.026, yb + U * 0.0050, U * 0.012, ob * 0.65, dp, 5, U);
+                } else {   // karın içinden çıkan birkaç kuru sap
+                    T.ot(ctx, m1 + U * 0.012, yb + U * 0.0010, U * 0.010, U * 0.011, T.rgb(A, 1.3), 6, U);
                 }
-                // direklerin dibindeki kar yığını (karsızken çimen tümseği)
-                var yb = height - tb.ub * 0.012;
-                ctx.fillStyle = rgb(dp, 0.96);
-                ctx.beginPath();
-                ctx.ellipse(d1 - tb.ub * 0.020, yb - tb.ub * 0.010, dw + tb.ub * 0.040, tb.ub * 0.022);
-                ctx.fill();
-                ctx.beginPath();
-                ctx.ellipse(d2 - tb.ub * 0.018, yb - tb.ub * 0.008, dw + tb.ub * 0.036, tb.ub * 0.020);
-                ctx.fill();
             }
         }
 
         // ---- tebeşir yazısı ----
         Item {
             id: yazilar
-            x: tb.tx + tb.ub * 0.010; y: tb.ty + tb.ub * 0.006
+            x: tb.tx + tb.ub * 0.010; y: tb.ty
             rotation: tb.yaslan * 0.9 * Math.sin(tb.t * 9.0)
-            width: tb.tw - tb.ub * 0.020; height: tb.th - tb.ub * 0.010
+            width: tb.tw - tb.ub * 0.020; height: tb.th - tb.ub * 0.001
             layer.enabled: true
             layer.effect: ShaderEffect {
                 property size boyut: Qt.size(yazilar.width, yazilar.height)
@@ -326,14 +308,17 @@ Item {
                 width: yazilar.width; height: yazilar.satir
                 y: sira * yazilar.satir
                 Text {
+                    id: etk
                     anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                     text: parent.etiket
                     font.family: "Noto Sans"; font.weight: Font.DemiBold
                     font.pixelSize: yazilar.fp; font.letterSpacing: yazilar.fp * 0.08
                     color: tb.tebesir; opacity: 0.72
                 }
-                Text {
+                Text {   // v8.3: uzun ağ hızları etiketin üstüne binmesin: sığmazsa biraz küçülür
                     anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - etk.implicitWidth - yazilar.fp * 0.5
+                    horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: Math.max(4, Math.round(yazilar.fp * 0.6))
                     text: parent.deger
                     font.family: "Noto Sans"; font.weight: Font.DemiBold
                     font.pixelSize: yazilar.fp; font.letterSpacing: yazilar.fp * 0.03
@@ -370,26 +355,51 @@ Item {
             width: tb.parent ? tb.parent.width : 0; height: tb.parent ? tb.parent.height : 0
         }
 
+        // v8.3: küçük levhanın iki çıtası ve tahtanın üstündeki kar: arkadan dayanan ayının önünde kalır
+        Canvas {
+            x: tb.tx - tb.ub * 0.010; y: tb.ty - tb.ub * 0.026
+            width: tb.tw + tb.ub * 0.020; height: tb.ub * 0.034
+            property color a: tb.ahsap
+            property color k: tb.kar
+            property real kk: tb.karY
+            onAChanged: requestPaint()
+            onKChanged: requestPaint()
+            onKkChanged: requestPaint()
+            onWidthChanged: requestPaint()
+            onPaint: {
+                var ctx = getContext("2d"), U = tb.ub, X = U * 0.010, Y = U * 0.026, W = tb.tw;
+                ctx.reset();
+                T.destek(ctx, X + W * 0.45, Y - U * 0.022, X + W * 0.447, Y + U * 0.0005, U * 0.0062, a);
+                T.destek(ctx, X + W * 0.85, Y - U * 0.020, X + W * 0.853, Y + U * 0.0005, U * 0.0062, a);
+                if (kk > 0.45) T.karOrt(ctx, X - U * 0.004, X + W + U * 0.004, Y + U * 0.0006, U * 0.0088, k, 3, U);
+            }
+        }
+
         // ---- fenerin üstündeki küçük tahta: VPN ve çıkış şehri ----
         Item {
             id: levha
             x: tb.tx + tb.tw * 0.34; y: tb.ty - tb.ub * 0.040
             width: tb.tw * 0.62; height: tb.ub * 0.026
-            rotation: 3 + tb.yaslan * 2.2 * Math.sin(tb.t * 2.0)   // v7.2: ayı dayanınca iplerinde sallanır
-            transformOrigin: Item.Top
-            Rectangle {
-                anchors.fill: parent
-                color: Qt.darker(tb.ahsap, 1.08)
-                border.width: Math.max(1, tb.ub * 0.0012); border.color: Qt.darker(tb.ahsap, 1.9)
-                radius: tb.ub * 0.002
-            }
-            Rectangle {   // tahtayı direğe bağlayan iki ip
-                x: parent.width * 0.15; y: parent.height; width: Math.max(1, tb.ub * 0.0012); height: tb.ub * 0.016
-                color: "#1f2229"
-            }
-            Rectangle {
-                x: parent.width * 0.85; y: parent.height; width: Math.max(1, tb.ub * 0.0012); height: tb.ub * 0.020
-                color: "#1f2229"
+            rotation: 3 + tb.yaslan * 2.2 * Math.sin(tb.t * 2.0)   // v7.2: ayı dayanınca çıtalarının üstünde sallanır
+            transformOrigin: Item.Bottom
+            Canvas {   // v8.3: kalın bir tahta, üstünde kar (altındaki iki çıta tahtanın tuvalinde)
+                x: -tb.ub * 0.006; y: -tb.ub * 0.010
+                width: parent.width + tb.ub * 0.012; height: parent.height + tb.ub * 0.014
+                property color a: tb.ahsap
+                property color k: tb.kar
+                property real kk: tb.karY
+                onAChanged: requestPaint()
+                onKChanged: requestPaint()
+                onKkChanged: requestPaint()
+                onWidthChanged: requestPaint()
+                onPaint: {
+                    var ctx = getContext("2d"), U = tb.ub;
+                    ctx.reset();
+                    T.tahta(ctx, U * 0.006, U * 0.010, levha.width, levha.height, a, 21, U);
+                    T.civi(ctx, U * 0.006 + levha.width * 0.045, U * 0.010 + levha.height * 0.28, U); T.civi(ctx, U * 0.006 + levha.width * 0.045, U * 0.010 + levha.height * 0.72, U);
+                    T.civi(ctx, U * 0.006 + levha.width * 0.955, U * 0.010 + levha.height * 0.28, U); T.civi(ctx, U * 0.006 + levha.width * 0.955, U * 0.010 + levha.height * 0.72, U);
+                    if (kk > 0.45) T.karOrt(ctx, U * 0.004, U * 0.008 + levha.width, U * 0.0106, U * 0.0062, k, 8, U);
+                }
             }
             Text {
                 anchors.centerIn: parent
@@ -420,10 +430,8 @@ Item {
             transformOrigin: Item.Top
             readonly property real b: tb.ub * 0.010
             Rectangle { x: -width / 2; y: 0; width: Math.max(1, tb.ub * 0.0011); height: fener.b * 0.6; color: "#1f2229" }
-            Rectangle {   // kapak
-                x: -width / 2; y: fener.b * 0.55; width: fener.b * 1.15; height: fener.b * 0.32
-                radius: height * 0.4; color: "#262a31"
-            }
+            Sekil { u: fener.b; renk: "#262a31"; d: "M-.16 .42L.16 .42L.30 .58L.66 .82C.72 .90 .70 .98 .62 .98L-.62 .98C-.70 .98 -.72 .90 -.66 .82L-.30 .58Z" }      // kapak
+            Sekil { u: fener.b; renk: "#262a31"; cizgi: 0.09; d: "M-.5 .95C-1.02 1.25 -1.02 1.9 -.54 2.24M.5 .95C1.02 1.25 1.02 1.9 .54 2.24" }                       // yanlardaki tel
             Rectangle {   // cam ve alev
                 x: -width / 2; y: fener.b * 0.85; width: fener.b * 0.95; height: fener.b * 1.35
                 radius: fener.b * 0.18

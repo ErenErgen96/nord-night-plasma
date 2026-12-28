@@ -26,6 +26,8 @@ Item {
     property real nabiz: 0
     property bool muzik: false
     property real seyrek: 1
+    property var bakis: null             // v8.3: kar baykuşu ayıyı izlesin (BaykusBakis)
+    readonly property bool baykusOturuyor: olay === "karBaykusu" && bkDurum === "otur"
     property bool durdur: false          // ayı gezerken
     property string test: ""             // sakrak, dockKus, karga, kaz, kartal
     property bool elle: false            // v7.1 vitrin: kendi kendine kuş seçmez
@@ -367,6 +369,7 @@ Item {
         bkX = bkTabelada ? -ww * 0.05 : ww * 1.05; bkY = hh * 0.80; bkX0 = bkX; bkY0 = bkY; bkT = 0; bkDurum = "gel"; bkYon = bkTabelada ? 1 : -1; bkSure = elle ? 22 : rnd(30, 55);
     }
     function baykusIlerle(dt) {
+        if (bakis) bakis.ilerle(dt);
         bkT += dt;
         var p = bkNokta();
         if (!p) p = { x: ww * 0.7, y: hh * 0.9 };
@@ -399,8 +402,9 @@ Item {
                                   : 1 - ks.yum(2.2, 2.8, ks.bkT) + ks.yum(3.7, 4.1, ks.bkT)
         konma: ks.bkDurum === "gel" ? ks.yum(2.9, 3.8, ks.bkT) : 0.8 * (1 - ks.yum(0, 0.7, ks.bkT))
         // başını yavaşça çevirir (otururken): -1 sola, 0 bize, 1 sağa; arada arkasına kadar
-        don: ks.bkDurum === "otur" ? Math.sin(ks.bkT * 0.35) * (Math.sin(ks.bkT * 0.11) > 0.6 ? 1.6 : 1) : 0
-        kirp: ks.bkDurum === "otur" && Math.sin(ks.bkT * 1.3 + 0.4) > 0.97
+        readonly property real kendi: Math.sin(ks.bkT * 0.35) * (Math.sin(ks.bkT * 0.11) > 0.6 ? 1.6 : 1)
+        don: ks.bkDurum === "otur" ? (ks.bakis ? ks.bakis.karistir(kendi) : kendi) : 0
+        kirp: ks.bkDurum === "otur" && ((ks.bakis && ks.bakis.agirlik > 0.5) ? ks.bakis.kirp : Math.sin(ks.bkT * 1.3 + 0.4) > 0.97)
         renk: ks.carp(ks.karis(Qt.rgba(0.95, 0.95, 0.94, 1), Qt.rgba(0.55, 0.58, 0.64, 1), ks.gece), ks.parlak)
         golge: ks.carp(ks.karis(Qt.rgba(0.83, 0.85, 0.88, 1), Qt.rgba(0.45, 0.48, 0.55, 1), ks.gece), ks.parlak)
         yuz: ks.carp(ks.karis(Qt.rgba(1.0, 1.0, 0.99, 1), Qt.rgba(0.63, 0.66, 0.72, 1), ks.gece), ks.parlak)

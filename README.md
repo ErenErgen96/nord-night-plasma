@@ -116,7 +116,8 @@ installed). The Mullvad checks above only run if you turn them on.
 ## Performance
 
 The sky, mountains and lake are cached and redrawn at a low rate; only moving animals run at 20 fps. The
-wallpaper and the dock's animations stop while a maximized or fullscreen window covers them.
+trees and the cabin are pre-drawn pictures that take about 45 MB of video memory. The wallpaper and the
+dock's animations stop while a maximized or fullscreen window covers them.
 
 ## Debugging
 
