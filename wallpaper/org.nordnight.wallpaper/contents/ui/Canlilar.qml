@@ -456,72 +456,104 @@ Item {
         if (tilkiT >= s.sure) sonrakiTilki();
     }
     function sonrakiTilki() { tilkiI++; tilkiT = 0; }
+    // v8.1: ince uzun burunlu, kara çoraplı, beyaz gerdanlı bir tilki; bacakları eklemli, kuyruğu gür
+    component TkBacak: Bacak {
+        visible: arka || sahip.hal !== "dal"      // dalışta ön ayaklar karın içinde
+        property Item sahip
+        property bool arka: false
+        property real kay: 0
+        u: sahip.u; l1: arka ? 2.8 : 2.6; l2: arka ? 2.9 : 2.7; w0: arka ? 2.6 : 1.7; w1: 0.95; w2: 0.66; pl: 1.3; ph: 0.6
+        x: sahip.u * ((arka ? -3.5 : 3.1) + kay); y: -sahip.u * 5.3
+        renkAlt: sahip.ayak
+        yuruyor: sahip.yuruyor
+        acik: sahip.kosuyor ? 38 : 21; diz: sahip.kosuyor ? 70 : 42
+        a1: sahip.hal === "atla" ? (arka ? 48 : -58) : (sahip.hal === "dal" ? (arka ? 30 : -70) : (sahip.cokuk ? (arka ? -34 : -30) : (arka ? -10 : 3)))
+        a2: sahip.hal === "atla" ? (arka ? 12 : 30) : (sahip.hal === "dal" ? 10 : (sahip.cokuk ? (arka ? 72 : 62) : (arka ? 18 : -3)))
+    }
     component Tilki: Item {
         id: tk
         property bool yansima: false
-        readonly property real u: c.hh * 0.001
+        readonly property real u: c.hh * 0.00108
         readonly property string hal: c.tilkiHal
-        readonly property bool yuruyor: hal === "yuru" || hal === "kac"
+        readonly property bool kosuyor: hal === "kac"
+        readonly property bool yuruyor: hal === "yuru" || kosuyor
         readonly property bool oturuyor: hal === "otur"
-        readonly property real adim: Math.sin(c.zaman * (hal === "kac" ? 22 : 9))
-        readonly property color renk: c.carp(Qt.rgba(0.70, 0.40, 0.22, 1), c.kararma * 1.1)
-        readonly property color ayak: c.carp(Qt.rgba(0.18, 0.12, 0.10, 1), c.parlak)
-        readonly property color beyaz: c.carp(Qt.rgba(0.9, 0.9, 0.9, 1), c.kararma)
-        readonly property real cokme: hal === "cok" ? 1.4 : 0
+        readonly property bool cokuk: hal === "cok"
+        readonly property real faz: c.zaman * (kosuyor ? 22 : 11)
+        readonly property color renk: c.carp(Qt.rgba(0.72, 0.40, 0.21, 1), c.kararma * 1.1)
+        readonly property color koyu: Qt.darker(renk, 1.28)
+        readonly property color ayak: c.carp(Qt.rgba(0.17, 0.12, 0.11, 1), c.parlak)
+        readonly property color beyaz: c.carp(Qt.rgba(0.93, 0.91, 0.88, 1), c.kararma)
         visible: c.olay === "tilki" && c.tilkiOpak > 0.01
         opacity: c.tilkiOpak * (yansima ? 0.35 : 1)
         x: c.tilkiX * c.ww
         y: yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : c.yM * c.hh - c.hh * 0.0004
         transform: [Scale { xScale: c.tilkiYon; yScale: tk.yansima ? -0.8 : 1 }]
         Item {
-            y: -c.tilkiZip * c.hh
+            y: -c.tilkiZip * c.hh - (tk.hal === "dal" ? tk.u * 2.4 * Math.min(1, c.tilkiEgim / 60) : 0)      // dalışta yalnızca başı karın içinde
             transform: Rotation { origin.x: tk.u * 1; origin.y: -tk.u * 4; angle: c.tilkiEgim }
-            // kuyruk (ucu beyaz): çömelince havaya kalkar, otururken yere kıvrılır
+            // ---- kuyruk: yürürken hafif sarkar, koşarken düz uzanır, çömelince kalkıp titrer, otururken yere serilir ----
             Item {
-                x: -tk.u * 5.5; y: -tk.u * (5.2 - tk.cokme)
-                rotation: tk.oturuyor ? -168 : (tk.hal === "cok" ? 150 + 8 * Math.sin(c.zaman * 7) : (tk.yuruyor ? 192 : 200 + 4 * Math.sin(c.zaman * 2)))
-                Rectangle { x: 0; y: -tk.u * 1.3; width: tk.u * 7; height: tk.u * 2.6; radius: height / 2; color: tk.renk }
-                Rectangle { x: tk.u * 5.2; y: -tk.u * 1.1; width: tk.u * 2.2; height: tk.u * 2.2; radius: width / 2; color: tk.beyaz }
+                x: tk.oturuyor ? -tk.u * 2.6 : -tk.u * 4.7; y: tk.oturuyor ? -tk.u * 1.0 : -tk.u * (6.3 - (tk.cokuk ? 1.6 : 0))
+                rotation: tk.oturuyor ? -3 : (tk.cokuk ? 24 + 9 * Math.sin(c.zaman * 7) : (tk.kosuyor ? 6 + 5 * Math.sin(tk.faz) : (tk.yuruyor ? -20 + 4 * Math.sin(tk.faz * 0.5) : -34 + 5 * Math.sin(c.zaman * 1.6))))
+                Sekil { u: tk.u; renk: tk.renk; d: "M.6 -.7C-1.2 -1.5 -3.4 -2 -5.4 -1.6C-6.9 -1.3 -7.9 -.6 -8.7 .5C-7 1.2 -5 1.5 -3.2 1.3C-1.6 1.1 -.4 .8 .5 .6Z" }
+                Sekil { u: tk.u; renk: tk.beyaz; d: "M-6.2 -1.45C-7.3 -1 -8 -.4 -8.7 .5C-7.7 .95 -6.7 1.2 -5.7 1.35C-6.2 .9 -6 .5 -6.4 .1C-6 -.3 -6.4 -.9 -6.2 -1.45Z" }
             }
-            // bacaklar
-            Repeater {
-                model: 4
-                Rectangle {
-                    required property int index
-                    readonly property bool arka: index < 2
-                    visible: !(tk.oturuyor && arka)
-                    x: tk.u * (-5 + (index % 2) * 1.2 + Math.floor(index / 2) * 6.5); y: -tk.u * (3.5 - tk.cokme * 0.6)
-                    width: tk.u * 0.9; height: tk.u * (3.6 - tk.cokme * 0.6); color: tk.ayak
-                    transformOrigin: Item.Top
-                    rotation: tk.yuruyor ? 22 * tk.adim * (index % 2 === 0 ? 1 : -1) : (tk.hal === "atla" ? (arka ? 40 : -40) : 0)
+            // ---- ayakta: gövde ve bacaklar ----
+            Item {
+                visible: !tk.oturuyor
+                y: tk.cokuk ? tk.u * 1.7 : (tk.kosuyor ? -tk.u * 0.5 * Math.abs(Math.sin(tk.faz)) : 0)
+                rotation: tk.cokuk ? -6 : (tk.kosuyor ? 3 * Math.sin(tk.faz) : 0)
+                TkBacak { sahip: tk; arka: true; kay: 0.7; renk: tk.koyu; faz: tk.faz + (tk.kosuyor ? 0.5 : Math.PI) }
+                TkBacak { sahip: tk; kay: 0.6; renk: tk.koyu; faz: tk.faz + (tk.kosuyor ? 3.6 : Math.PI * 1.5) }
+                Sekil { u: tk.u; renk: tk.renk; d: "M-5.3 -6.2C-5 -7.4 -3.8 -7.8 -2.4 -7.6C-.6 -7.3 1 -7.4 2.6 -7.9C3.6 -8.3 4.6 -8.9 5.2 -8.8C5.9 -8.3 5.7 -6.6 5 -5.4C4.4 -4.4 3.4 -4 2.4 -4C1.2 -4 .2 -4.6 -1.2 -4.8C-2.2 -4.9 -3 -4.3 -4 -4.2C-5 -4.2 -5.6 -5.1 -5.3 -6.2Z" }
+                Sekil { u: tk.u; visible: tk.hal !== "kokla" && !tk.cokuk; renk: tk.beyaz; d: "M5.6 -8C5.9 -7 5.6 -6.2 5 -5.4C4.4 -4.4 3.4 -4 2.5 -4C3.4 -4.8 4.2 -5.9 4.5 -7.2Z" }     // gerdan
+                TkBacak { sahip: tk; arka: true; renk: tk.renk; faz: tk.faz }
+                TkBacak { sahip: tk; renk: tk.renk; faz: tk.faz + (tk.kosuyor ? 3.1 : Math.PI * 0.5) }
+            }
+            // ---- otururken: sırtı dik, ön ayakları önünde ----
+            Item {
+                visible: tk.oturuyor
+                Sekil { u: tk.u; renk: tk.ayak; d: "M1.9 -4L2.3 -.5L3.2 -.4C3.5 -.2 3.4 0 3.2 0L1.4 0L1.1 -3.4Z" }
+                Sekil { u: tk.u; renk: tk.renk; d: "M-3 -.1C-4.4 -.6 -4.5 -2.6 -3.5 -4.1C-2.5 -5.5 -1.2 -6.6 -.4 -8.3C-.1 -9 .3 -9.6 .9 -9.8L3 -9.4C3.7 -7.6 3.5 -5.7 2.8 -4.1C2.4 -3.2 2 -2.6 1.5 -2.4C1.2 -1.6 .6 -.4 .2 -.1Z" }
+                Sekil { u: tk.u; renk: tk.koyu; d: "M-2.9 -.1C-3.4 -1.9 -2.1 -3.6 -.4 -3.3C1 -3 1.2 -1.4 .4 -.6L1.4 -.5C1.6 -.2 1.5 0 1.2 0L-2.4 0Z"; opacity: 0.55 }
+                Sekil { u: tk.u; renk: tk.beyaz; d: "M3 -9.2C3.7 -7.6 3.5 -5.7 2.8 -4.1C2.5 -3.5 2.2 -3.1 1.9 -2.8C1.3 -4.6 1.4 -6.9 1.9 -8.8Z" }
+                Sekil { u: tk.u; renk: tk.ayak; d: "M.9 -3L1.1 -.4L2 -.4C2.4 -.2 2.3 0 2 0L.1 0L-.1 -2.2Z" }
+            }
+            // ---- baş: koklarken yere iner, bakınca bize döner, çömelince öne uzanır ----
+            Item {
+                x: tk.oturuyor ? tk.u * 2.3 : tk.u * (tk.hal === "kokla" ? 6.4 : (tk.cokuk ? 6.4 : 5.4))
+                y: tk.hal === "kokla" ? -tk.u * 3.6 : (tk.oturuyor ? -tk.u * 10.2 : (tk.cokuk ? -tk.u * 6.2 : (tk.hal === "bak" ? -tk.u * 9.4 : -tk.u * (8.8 - (tk.kosuyor ? 1.0 : 0)))))
+                rotation: tk.hal === "kokla" ? 46 + 6 * Math.sin(c.zaman * 6) : (tk.cokuk ? 14 : (tk.yuruyor ? 8 : 0))
+                Item {   // boyun: kokluyorken gövdeyle başın arası
+                    visible: tk.hal === "kokla"
+                    rotation: -46 - 6 * Math.sin(c.zaman * 6)
+                    Sekil { u: tk.u; renk: tk.renk; d: "M-3 -4.2C-1.4 -4 .6 -2.6 1.2 -.8C.9 .8 -.6 1.2 -1.6 .4C-2.6 -.6 -3.6 -1.4 -4 -2.4Z" }
                 }
-            }
-            // gövde: otururken arkası yere iner
-            Item {
-                x: -tk.u * 4; y: -tk.u * (3.0 - tk.cokme)
-                rotation: tk.oturuyor ? -32 : 0
-                Rectangle { x: -tk.u * 2; y: -tk.u * 3.5; width: tk.u * 10.5; height: tk.u * 3.6; radius: height / 2; color: tk.renk }
-                Rectangle { visible: tk.oturuyor; x: -tk.u * 2.2; y: -tk.u * 1.6; width: tk.u * 4.5; height: tk.u * 2.4; radius: height / 2; color: tk.renk }
-                Rectangle { visible: tk.oturuyor; x: tk.u * 5.2; y: -tk.u * 1.4; width: tk.u * 2.2; height: tk.u * 2.0; radius: height / 2; color: tk.beyaz }
-            }
-            // baş: koklarken yere iner, bakınca bize döner, çömelince öne uzanır
-            Item {
-                x: tk.oturuyor ? tk.u * 3.0 : tk.u * 4.2
-                y: tk.hal === "kokla" ? -tk.u * 2.4 : (tk.oturuyor ? -tk.u * 9.6 : (tk.hal === "bak" ? -tk.u * 7.6 : -tk.u * (6.8 - tk.cokme * 1.6)))
-                rotation: tk.hal === "kokla" ? 35 + 6 * Math.sin(c.zaman * 6) : (tk.hal === "cok" ? 22 : (tk.hal === "bak" ? -8 : 0))
-                Rectangle { x: -tk.u * 1; y: -tk.u * 1.8; width: tk.u * 4.2; height: tk.u * 2.8; radius: tk.u * 1.2; color: tk.renk }
-                Rectangle { visible: tk.hal !== "bak"; x: tk.u * 2.6; y: -tk.u * 0.9; width: tk.u * 2.2; height: tk.u * 1.4; radius: tk.u * 0.6; color: tk.renk }
-                Rectangle { visible: tk.hal === "bak"; x: tk.u * 0.3; y: -tk.u * 0.2; width: tk.u * 1.6; height: tk.u * 1.6; radius: tk.u * 0.7; color: tk.beyaz }
-                Rectangle { x: -tk.u * 0.4; y: -tk.u * 3.4; width: tk.u * 1.2; height: tk.u * 2.0; color: tk.renk; rotation: -10 }
-                Rectangle { x: tk.u * 1.4; y: -tk.u * 3.4; width: tk.u * 1.2; height: tk.u * 2.0; color: tk.renk; rotation: 10 }
+                Item {   // yandan
+                    visible: tk.hal !== "bak"
+                    Sekil { u: tk.u; renk: tk.ayak; d: "M.1 -1.4C.1 -2.6 .5 -3.8 1 -4.5C1.6 -3.8 1.8 -2.6 1.7 -1.4Z" }
+                    Sekil { u: tk.u; renk: tk.renk; d: "M-2 .7C-2.3 -.8 -1.4 -2.1 .2 -2.1C1.4 -2.1 2.2 -1.5 2.9 -.9L4.9 .1C5.2 .35 5 .75 4.6 .8C3.4 1.1 2.4 1.7 1 1.8C-.6 1.9 -1.7 1.7 -2 .7Z" }
+                    Sekil { u: tk.u; renk: tk.beyaz; d: "M4.7 .78C3.4 1.1 2.4 1.7 1 1.8C-.2 1.9 -1.2 1.8 -1.7 1.3C-.6 1.2 .3 .3 1.5 .2C2.6 .1 3.6 .5 4.7 .78Z" }
+                    Sekil { u: tk.u; renk: tk.renk; d: "M-1.7 -1C-1.6 -2.6 -1.1 -3.9 -.5 -4.8C.3 -4 .7 -2.7 .6 -1.3Z" }
+                    Sekil { u: tk.u; renk: tk.ayak; d: "M-1 -3.8C-.9 -4.2 -.7 -4.6 -.5 -4.8C-.1 -4.4 .1 -3.9 .3 -3.4Z" }
+                    Sekil { u: tk.u; renk: tk.ayak; d: "M4.6 -.05A.42 .42 0 1 1 4.59 -.05ZM1.5 -.85A.34 .34 0 1 1 1.49 -.85Z" }
+                }
+                Item {   // bize bakarken
+                    visible: tk.hal === "bak"
+                    Sekil { u: tk.u; renk: tk.renk; d: "M-2.5 -.9L-2.5 -3.9C-1.7 -3.5 -.9 -2.8 -.4 -2.1L.4 -2.1C.9 -2.8 1.7 -3.5 2.5 -3.9L2.5 -.9C2.6 .4 1.3 1.3 .6 2.1C.3 2.5 -.3 2.5 -.6 2.1C-1.3 1.3 -2.6 .4 -2.5 -.9Z" }
+                    Sekil { u: tk.u; renk: tk.beyaz; d: "M-2.4 -.2C-1.6 -.3 -.9 .2 -.4 1L.4 1C.9 .2 1.6 -.3 2.4 -.2C2 .8 1.1 1.5 .6 2.1C.3 2.5 -.3 2.5 -.6 2.1C-1.1 1.5 -2 .8 -2.4 -.2Z" }
+                    Sekil { u: tk.u; renk: tk.ayak; d: "M-.4 1.6A.4 .34 0 1 1 .4 1.6A.4 .34 0 1 1 -.4 1.6ZM-1.35 -.5A.3 .34 0 1 1 -.75 -.5A.3 .34 0 1 1 -1.35 -.5ZM.75 -.5A.3 .34 0 1 1 1.35 -.5A.3 .34 0 1 1 .75 -.5ZM-2.5 -3.9L-2.4 -2.7L-1.7 -3.3ZM2.5 -3.9L2.4 -2.7L1.7 -3.3Z" }
+                }
             }
         }
         // dalışta burnunun girdiği yerde kar kabarır
-        Rectangle {
+        Sekil {
             visible: tk.hal === "dal"
-            x: tk.u * 3.8; y: -tk.u * 2.2
-            width: tk.u * 5.5; height: tk.u * 2.6; radius: height / 2
-            color: c.karK >= 0.4 ? c.carp(Qt.rgba(0.92, 0.93, 0.95, 1), c.kararma * 1.05) : Qt.darker(c.zeminRenk, 1.1)
+            u: tk.u
+            x: tk.u * 0.6
+            d: "M2.4 .3C2.2 -1 3.2 -1.4 3.8 -1.2C4.2 -2.3 5.6 -2.6 6.3 -1.7C7.2 -2.2 8.2 -1.6 8.2 -.8C9 -.7 9.3 0 9.1 .3Z"
+            renk: c.karK >= 0.4 ? c.carp(Qt.rgba(0.92, 0.93, 0.95, 1), c.kararma * 1.05) : Qt.darker(c.zeminRenk, 1.1)
         }
     }
     Tilki {}
@@ -532,9 +564,10 @@ Item {
         required property int index
         property bool yansima: false
         readonly property var q: { c.yavruRev; var o = c.yavrular[index]; return o ? Object.assign({}, o) : { x: -1, rot: 0, hop: 0, yon: 1 }; }
-        readonly property real u: c.hh * 0.00052
+        readonly property real u: c.hh * 0.00056
         readonly property color renk: c.carp(Qt.rgba(0.76, 0.48, 0.28, 1), c.kararma * 1.1)
-        readonly property color beyaz: c.carp(Qt.rgba(0.9, 0.9, 0.9, 1), c.kararma)
+        readonly property color koyu: c.carp(Qt.rgba(0.20, 0.13, 0.10, 1), c.parlak)
+        readonly property color beyaz: c.carp(Qt.rgba(0.93, 0.91, 0.88, 1), c.kararma)
         visible: c.olay === "tilki" && index < c.tilkiYavruSay
         opacity: yansima ? 0.33 : 1
         x: q.x * c.ww
@@ -543,20 +576,32 @@ Item {
         Item {
             y: -ty.u * 5
             rotation: ty.q.rot
-            Item {
+            Item {   // v8.1: iri başlı, koca kulaklı, kısa bacaklı; küçük kuyruğunun ucu beyaz
                 y: ty.u * 5
-                readonly property real ad: Math.sin(c.zaman * 14 + ty.index) * (ty.q.yuru ? 1 : 0)
-                Rectangle { x: -ty.u * 7.5; y: -ty.u * 6.5; width: ty.u * 5; height: ty.u * 2.6; radius: height / 2; color: ty.renk; rotation: -20 }   // kuyruk
-                Repeater {
-                    model: 2
-                    Rectangle { required property int index; x: ty.u * (-3.5 + index * 5.0); y: -ty.u * 3.2; width: ty.u * 1.3; height: ty.u * 3.2; color: c.carp(Qt.rgba(0.20, 0.13, 0.10, 1), c.parlak)
-                                transformOrigin: Item.Top; rotation: 25 * parent.ad * (index ? 1 : -1) }
+                Item {
+                    x: -ty.u * 4.2; y: -ty.u * 5.6
+                    rotation: 22 + 14 * Math.sin(c.zaman * 9 + ty.index)
+                    Sekil { u: ty.u; renk: ty.renk; d: "M.6 -.9C-1.6 -1.7 -4 -1.4 -5.6 .1C-3.8 1.2 -1.4 1.4 .5 .9Z" }
+                    Sekil { u: ty.u; renk: ty.beyaz; d: "M-3.9 -1C-4.6 -.7 -5.1 -.4 -5.6 .1C-5 .5 -4.3 .8 -3.6 .95Z" }
                 }
-                Rectangle { x: -ty.u * 5; y: -ty.u * 7; width: ty.u * 9.5; height: ty.u * 4.4; radius: height / 2; color: ty.renk }
-                Rectangle { x: ty.u * 2.5; y: -ty.u * 10.2; width: ty.u * 5.2; height: ty.u * 4.6; radius: ty.u * 2.2; color: ty.renk }
-                Rectangle { x: ty.u * 5.4; y: -ty.u * 7.6; width: ty.u * 2.6; height: ty.u * 1.8; radius: height / 2; color: ty.beyaz }
-                Rectangle { x: ty.u * 2.8; y: -ty.u * 12.6; width: ty.u * 1.6; height: ty.u * 3.0; color: ty.renk; rotation: -12 }
-                Rectangle { x: ty.u * 5.2; y: -ty.u * 12.4; width: ty.u * 1.6; height: ty.u * 3.0; color: ty.renk; rotation: 12 }
+                Repeater {
+                    model: 4
+                    Bacak {
+                        required property int index
+                        u: ty.u; l1: 1.9; l2: 1.9; w0: 2.0; w1: 1.3; w2: 1.0; pl: 1.5; ph: 0.7
+                        x: ty.u * ((index < 2 ? -3.0 : 2.2) + (index % 2) * 0.9); y: -ty.u * 3.7; z: index % 2 ? -1 : 0
+                        renk: index % 2 ? Qt.darker(ty.renk, 1.25) : ty.renk; renkAlt: ty.koyu
+                        yuruyor: !!ty.q.yuru; faz: c.zaman * 15 + ty.index + index * 1.7; acik: 26; diz: 45
+                    }
+                }
+                Sekil { u: ty.u; renk: ty.renk; d: "M-4.6 -5.2C-4.4 -7 -2.4 -7.4 -.4 -7.2C1.8 -7.4 3.8 -7.6 4.4 -6C4.7 -4.4 3.6 -2.8 1.8 -2.7C0 -2.6 -1.4 -2.8 -2.8 -2.7C-4.1 -2.8 -4.8 -3.8 -4.6 -5.2Z" }
+                Item {
+                    x: ty.u * 4.3; y: -ty.u * 8.2
+                    rotation: 5 * Math.sin(c.zaman * 2.3 + ty.index * 2)
+                    Sekil { u: ty.u; renk: ty.renk; d: "M-2.8 .5C-3.1 -.5 -3 -1.4 -2.5 -2C-2.4 -3.2 -2 -4.4 -1.4 -5.2C-.6 -4.5 -.1 -3.6 .1 -2.7L.7 -2.7C.9 -3.6 1.3 -4.4 1.9 -4.9C2.4 -4 2.5 -3 2.3 -2C2.9 -1.4 3.2 -.8 3.6 -.4L5 .4C5.3 .8 5 1.3 4.5 1.4C3.4 1.7 2.4 2.4 .8 2.5C-1.2 2.6 -2.5 1.8 -2.8 .5Z" }
+                    Sekil { u: ty.u; renk: ty.beyaz; d: "M4.7 1.35C3.4 1.7 2.4 2.4 .8 2.5C-.4 2.55 -1.4 2.3 -2 1.8C-.8 1.7 .2 .8 1.6 .6C2.8 .5 3.8 .9 4.7 1.35Z" }
+                    Sekil { u: ty.u; renk: ty.koyu; d: "M4.8 .2A.5 .5 0 1 1 4.79 .2ZM1.6 -.9A.5 .5 0 1 1 1.59 -.9Z" }
+                }
             }
         }
     }
@@ -620,49 +665,68 @@ Item {
         geyikHal = s.hal;
         if (geyikT >= s.sure) { geyikI++; geyikT = 0; }
     }
+    // v8.1: derin göğüslü, açık yeleli, dal dal boynuzlu; bacakları eklemli, su içerken başı suya değer
+    component GyBacak: Bacak {
+        property Item sahip
+        property bool arka: false
+        property real kay: 0
+        u: sahip.u; l1: arka ? 4.4 : 4.0; l2: arka ? 4.7 : 4.9; w0: arka ? 3.4 : 2.2; w1: 1.15; w2: 0.75; pl: 1.15; ph: 0.7
+        x: sahip.u * ((arka ? -5.0 : 4.4) + kay); y: -sahip.u * 8.8
+        a1: arka ? -10 : 2; a2: arka ? 19 : -2
+        yuruyor: sahip.yuruyor; acik: 15; diz: 38
+        renkAlt: arka ? Qt.tint(renk, Qt.rgba(sahip.ayak.r, sahip.ayak.g, sahip.ayak.b, 0.6)) : renkAlt0
+        property color renkAlt0: Qt.tint(renk, Qt.rgba(sahip.ayak.r, sahip.ayak.g, sahip.ayak.b, 0.6))
+        renkPati: sahip.ayak
+    }
     component Geyik: Item {
         id: gy
         property bool yansima: false
         property bool yavru: false
-        readonly property real u: c.hh * 0.001 * (yavru ? 0.62 : 1)
+        readonly property real u: c.hh * 0.00108 * (yavru ? 0.60 : 1)
         readonly property bool yuruyor: c.geyikHal === "yuru" || (yavru && Math.abs(c.yavruX - (c.geyikX - c.geyikYon * 0.016)) > 0.002)
-        readonly property real adim: Math.sin(c.zaman * 6)
-        readonly property color renk: c.carp(Qt.rgba(0.46, 0.40, 0.35, 1), c.kararma * 1.1)
-        readonly property color acik: c.carp(Qt.rgba(0.80, 0.78, 0.74, 1), c.kararma)
+        readonly property real faz: c.zaman * (yavru ? 8 : 6)
+        readonly property color renk: c.carp(Qt.rgba(0.47, 0.39, 0.33, 1), c.kararma * 1.1)
+        readonly property color koyu: Qt.darker(renk, 1.30)
+        readonly property color ayak: c.carp(Qt.rgba(0.24, 0.20, 0.18, 1), c.parlak)
+        readonly property color acik: c.carp(Qt.rgba(0.82, 0.79, 0.74, 1), c.kararma)
+        readonly property color boynuz: c.carp(Qt.rgba(0.74, 0.66, 0.56, 1), c.kararma)
         visible: c.olay === "geyik" && c.geyikOpak > 0.01 && (!yavru || c.geyikYavru)
         opacity: c.geyikOpak * (yansima ? 0.35 : 1)
         x: (yavru ? c.yavruX : c.geyikX) * c.ww
         y: yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : c.yM * c.hh - c.hh * 0.0004
         transform: [Scale { xScale: c.geyikYon; yScale: gy.yansima ? -0.8 : 1 }]
-        Repeater {   // bacaklar
-            model: 4
-            Rectangle {
-                required property int index
-                x: gy.u * (-6 + (index % 2) * 1.4 + Math.floor(index / 2) * 9); y: -gy.u * 8
-                width: gy.u * 1.1; height: gy.u * 8.2; color: c.carp(Qt.rgba(0.22, 0.19, 0.17, 1), c.parlak)
-                transformOrigin: Item.Top
-                rotation: gy.yuruyor ? 16 * gy.adim * (index % 2 === 0 ? 1 : -1) : 0
-            }
-        }
-        Rectangle { x: -gy.u * 7.5; y: -gy.u * 12.5; width: gy.u * 15; height: gy.u * 5.5; radius: height / 2; color: gy.renk }
-        Rectangle { x: -gy.u * 8.5; y: -gy.u * 12; width: gy.u * 2.5; height: gy.u * 2; radius: width / 2; color: gy.acik }   // kuyruk
-        // boyun ve baş: su içerken suya eğilir
+        // boynun ve başın gideceği açılar; yumuşakça değişir
+        property real boyunK: c.geyikHal === "ic" ? 142 : (c.geyikHal === "bak" ? 24 : 44)
+        property real basK: c.geyikHal === "ic" ? 62 : (c.geyikHal === "bak" ? 4 : 16)
+        Behavior on boyunK { NumberAnimation { duration: 1500; easing.type: Easing.InOutQuad } }
+        Behavior on basK { NumberAnimation { duration: 1500; easing.type: Easing.InOutQuad } }
+        GyBacak { sahip: gy; arka: true; kay: 1.2; renk: gy.koyu; faz: gy.faz + Math.PI }
+        GyBacak { sahip: gy; kay: 1.1; renk: gy.koyu; faz: gy.faz + Math.PI * 1.5 }
+        // kuyruk ve gövde: sırtı düz, göğsü derin, karnı hafif çekik
+        Sekil { u: gy.u; renk: gy.acik; d: "M-6.8 -12.2C-7.9 -12 -8.4 -11 -8.2 -9.8C-7.4 -9.6 -6.6 -10 -6.2 -10.8Z" }
+        Sekil { u: gy.u; renk: gy.renk; d: "M-7 -10.6C-7.2 -12.4 -5.8 -13.3 -4 -13.2C-1.6 -13 .8 -12.9 3 -13.5C5 -14 6.6 -13.6 7 -12C7.4 -10.2 6.6 -8.2 5 -7.2C3.4 -6.4 1.6 -7 -.4 -7.4C-2 -7.7 -3 -7.2 -4.4 -7.2C-6 -7.3 -6.8 -8.8 -7 -10.6Z" }
+        Sekil { u: gy.u; renk: gy.acik; opacity: 0.55; d: "M5 -7.2C3.4 -6.4 1.6 -7 -.4 -7.4C-2 -7.7 -3 -7.2 -4.4 -7.2C-3 -8 -1.4 -8.4 .6 -8.2C2.4 -8 4 -8 5.6 -7.7Z" }
+        Sekil { visible: gy.yavru; u: gy.u; renk: gy.acik; d: "M-4.6 -11.6a.4 .4 0 1 1 -.01 0ZM-2.8 -12a.4 .4 0 1 1 -.01 0ZM-1 -11.4a.4 .4 0 1 1 -.01 0ZM.9 -12a.4 .4 0 1 1 -.01 0ZM-3.7 -10.4a.4 .4 0 1 1 -.01 0ZM-1.8 -10.4a.4 .4 0 1 1 -.01 0Z" }
+        GyBacak { sahip: gy; arka: true; renk: gy.renk; faz: gy.faz }
+        GyBacak { sahip: gy; renk: gy.renk; faz: gy.faz + Math.PI * 0.5 }
+        // boyun ve baş
         Item {
-            x: gy.u * 6; y: -gy.u * 11
-            rotation: c.geyikHal === "ic" ? 95 + 4 * Math.sin(c.zaman * 1.3 + (gy.yavru ? 1.7 : 0)) : (c.geyikHal === "bak" ? -12 + 6 * Math.sin(c.zaman * 0.8) : 0)
-            Behavior on rotation { NumberAnimation { duration: 1200 } }
-            Rectangle { x: -gy.u * 1.2; y: -gy.u * 6; width: gy.u * 3.2; height: gy.u * 7; radius: gy.u * 1.4; color: gy.renk; rotation: 20; transformOrigin: Item.Bottom }
+            z: gy.boyunK > 90 ? -1 : 0        // eğilince boyun göğsün arkasından iner
+            x: gy.u * 5.4; y: -gy.u * 11.2
+            rotation: gy.boyunK + (c.geyikHal === "ic" ? 3 * Math.sin(c.zaman * 1.3 + (gy.yavru ? 1.7 : 0)) : (c.geyikHal === "bak" ? 5 * Math.sin(c.zaman * 0.8) : 2 * Math.sin(gy.faz * 2)))
+            Sekil { u: gy.u; renk: gy.renk; d: "M-2.1 .4C-2 -2.4 -1.6 -5 -1.3 -7.4C-.6 -8.2 .8 -8.2 1.3 -7.2C1.6 -5 2.2 -2.2 2.5 .4C1.6 2 -1.2 2.2 -2.1 .4Z" }
+            Sekil { u: gy.u; renk: gy.acik; d: "M1.4 -6.6C1.8 -4.4 2.2 -2 2.5 .4C2.2 1.4 1.6 1.7 1 1.5C1.3 .6 .7 .2 1 -.7C.5 -1.4 .9 -2 .8 -2.8C.5 -3.6 .9 -4.4 .8 -5.4Z" }      // yele
             Item {
-                x: gy.u * 2.2; y: -gy.u * 7
-                Rectangle { x: -gy.u * 1; y: -gy.u * 1.6; width: gy.u * 5; height: gy.u * 2.6; radius: gy.u * 1.2; color: gy.renk }
-                // boynuzlar (yavrunun yok)
-                Item {
-                visible: !gy.yavru
-                Rectangle { x: -gy.u * 0.4; y: -gy.u * 6.5; width: gy.u * 0.7; height: gy.u * 5.5; color: gy.acik; rotation: -18; transformOrigin: Item.Bottom }
-                Rectangle { x: gy.u * 1.2; y: -gy.u * 6.0; width: gy.u * 0.7; height: gy.u * 5.0; color: gy.acik; rotation: 14; transformOrigin: Item.Bottom }
-                Rectangle { x: -gy.u * 2.6; y: -gy.u * 5.4; width: gy.u * 2.6; height: gy.u * 0.6; color: gy.acik; rotation: -30 }
-                Rectangle { x: gy.u * 1.8; y: -gy.u * 5.0; width: gy.u * 2.4; height: gy.u * 0.6; color: gy.acik; rotation: 30 }
-                }
+                y: -gy.u * 7.4
+                rotation: -parent.rotation + gy.basK
+                // uzaktaki boynuz, kulak
+                Sekil { visible: !gy.yavru; u: gy.u; renk: Qt.darker(gy.boynuz, 1.25); cizgi: 0.62; d: "M.4 -1.4C-.2 -3.6 -.4 -5.4 1.2 -7.6M-.05 -3.8C.8 -4.2 1.4 -4.9 1.7 -5.6M.3 -6.2C-.4 -6.9 -.6 -7.6 -.4 -8.4M.5 -1.9C1.4 -2.2 2.4 -2.9 2.8 -3.7" }
+                Sekil { u: gy.u; renk: gy.koyu; d: "M-.8 -.9C-1.8 -1.8 -2.8 -2 -3.6 -1.8C-3.2 -.8 -2.2 -.1 -1 0Z" }
+                Sekil { u: gy.u; renk: gy.renk; d: "M-1.6 .4C-1.7 -1 -.8 -1.8 .4 -1.7C1.6 -1.6 2.6 -1 4 -.7C5 -.5 5.5 .1 5.3 .8C5.1 1.5 4.3 1.6 3.4 1.5C2 1.4 1.2 1.9 0 1.8C-1 1.7 -1.6 1.3 -1.6 .4Z" }
+                Sekil { u: gy.u; renk: gy.acik; d: "M5.36 .5C5.3 1.4 4.4 1.6 3.5 1.5C3.1 1 3.4 .3 4 .1C4.6 -.05 5.1 .1 5.36 .5Z" }      // açık burun
+                Sekil { u: gy.u; renk: gy.ayak; d: "M5 -.35A.36 .36 0 1 1 4.99 -.35ZM1.3 -.85A.34 .34 0 1 1 1.29 -.85Z" }
+                // yakındaki boynuz: geriye kavislenen ana dal ve çatalları (yavrunun yok)
+                Sekil { visible: !gy.yavru; u: gy.u; renk: gy.boynuz; cizgi: 0.72; d: "M-.2 -1.4C-1.4 -3 -2.4 -5.2 -.9 -8.4M-1.75 -4.6C-2.6 -5 -3.2 -5.8 -3.4 -6.8M-1.65 -6.2C-.9 -6.6 -.3 -7.2 0 -8M-1.1 -7.8C-1.7 -8.4 -2 -9.2 -1.9 -10M-.4 -1.9C.6 -2.2 1.6 -3 2 -4" }
             }
         }
     }
@@ -785,35 +849,55 @@ Item {
         x: c.tavsanX * c.ww
         y: (yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : c.yM * c.hh - c.hh * 0.0004) + c.tavsanDy * u * (yansima ? -1 : 1)
         transform: [Scale { xScale: c.tavsanYon; yScale: tv.yansima ? -0.8 : 1 }]
+        // v8.1: yuvarlak sağrı, dolgun yanak, kaşık gibi kulaklar; sıçrarken gövde yay gibi açılıp toplanır
+        readonly property color golge: Qt.darker(ak, 1.10)
+        readonly property real hava: Math.min(1, c.tavsanZip / 0.0040)       // 0 yerde (toplanmış), 1 havada (açılmış)
         Item {
             y: -c.tavsanZip * c.hh
-            rotation: tv.kos ? -10 + 20 * (c.tavsanZip / 0.0045) : 0
-            // gövde: otururken toparlak, koşarken uzar
-            Rectangle { x: tv.kos ? -tv.u * 3.8 : -tv.u * 3.0; y: tv.kos ? -tv.u * 3.4 : -tv.u * 4.0
-                        width: tv.kos ? tv.u * 7.0 : tv.u * 5.4; height: tv.kos ? tv.u * 2.8 : tv.u * 3.8; radius: height / 2; color: tv.ak }
-            Rectangle { x: -tv.u * 3.6; y: -tv.u * 3.0; width: tv.u * 1.3; height: tv.u * 1.3; radius: width / 2; color: tv.ak }   // kuyruk
+            rotation: tv.kos ? -8 + 14 * tv.hava : 0
+            // kuyruk
+            Rectangle { x: -tv.u * (tv.kos ? 4.6 : 3.9); y: -tv.u * 2.6; width: tv.u * 1.5; height: width; radius: width / 2; color: Qt.lighter(tv.ak, 1.05) }
+            // arka bacak: koşarken geriye uzanır
+            Item {
+                visible: tv.kos
+                x: -tv.u * 2.4; y: -tv.u * 1.6
+                rotation: -70 + 100 * tv.hava
+                Sekil { u: tv.u; renk: tv.golge; d: "M-.7 -1C-.9 .6 -.6 2 -.4 3.2C-.3 3.8 .4 3.8 .5 3.2C.8 1.8 1.2 .4 .9 -1Z" }
+            }
+            Item {   // ön bacaklar
+                visible: tv.kos
+                x: tv.u * 2.2; y: -tv.u * 1.7
+                rotation: 40 - 105 * tv.hava
+                Sekil { u: tv.u; renk: tv.golge; d: "M-.55 -.8C-.6 .6 -.5 1.8 -.35 2.6C-.2 3 .3 3 .4 2.6C.55 1.6 .7 .4 .6 -.8Z" }
+            }
+            Sekil { visible: tv.kos; u: tv.u; renk: tv.ak; d: "M-4.2 -2.4C-4.2 -4 -2.6 -4.7 -.8 -4.5C1 -4.4 2.6 -4.8 3.6 -4C4.4 -3.2 4 -2 2.8 -1.6C1.2 -1.2 -.4 -1.4 -1.8 -1C-3.2 -.8 -4.2 -1.4 -4.2 -2.4Z" }
+            // otururken
+            Item {
+                visible: !tv.kos
+                Sekil { u: tv.u; renk: tv.golge; d: "M1.2 -2.2C1.3 -1.2 1.3 -.7 1.4 -.4L2.3 -.3C2.6 -.1 2.5 0 2.2 0L.5 0C.4 -.8 .3 -1.6 .3 -2.2Z" }
+                Sekil { u: tv.u; renk: tv.ak; d: "M-3.4 -1.2C-3.9 -3 -2.8 -4.7 -.9 -4.8C.6 -4.8 1.9 -4.5 2.4 -3.4C2.8 -2.3 2.2 -1.2 1.4 -.7C.4 -.1 -2.6 .1 -3.4 -1.2Z" }
+                Sekil { u: tv.u; renk: tv.golge; d: "M-2.6 -.1C-3.3 -1.3 -2.6 -2.9 -1.2 -2.9C.2 -2.9 .8 -1.6 .2 -.7L1 -.5C1.4 -.3 1.3 0 1 0L-2.3 0Z" }
+            }
             // baş: kemirirken yere iner
             Item {
-                x: tv.kos ? tv.u * 3.0 : tv.u * 2.0
-                y: c.tavsanHal === "kemir" ? -tv.u * 2.0 : (tv.kos ? -tv.u * 3.6 : -tv.u * 4.4)
-                rotation: c.tavsanHal === "kemir" ? 28 + 5 * Math.sin(c.zaman * 9) : 0
-                Rectangle { x: -tv.u * 1.2; y: -tv.u * 1.4; width: tv.u * 2.8; height: tv.u * 2.3; radius: tv.u * 1.1; color: tv.ak }
-                Rectangle { x: tv.u * 0.6; y: -tv.u * 0.8; width: Math.max(1.2, tv.u * 0.55); height: width; radius: width / 2; color: tv.koyu }   // göz
-                Repeater {   // kulaklar: siyah uçlu
+                x: tv.kos ? tv.u * 3.9 : tv.u * 2.2
+                y: c.tavsanHal === "kemir" ? -tv.u * 2.1 : (tv.kos ? -tv.u * 4.4 : -tv.u * 5.1)
+                rotation: c.tavsanHal === "kemir" ? 34 + 4 * Math.sin(c.zaman * 9) : (tv.kos ? 8 - 14 * tv.hava : 2 * Math.sin(c.zaman * 1.1))
+                Repeater {   // kulaklar: kaşık gibi, siyah uçlu
                     model: 2
                     Item {
                         required property int index
-                        x: -tv.u * (0.3 + index * 0.7); y: -tv.u * 1.1
-                        rotation: (tv.kos ? -55 : -12) - index * 8 - (index === 0 ? tv.kulak : 0)
-                        transformOrigin: Item.Bottom
-                        Rectangle { x: -tv.u * 0.45; y: -tv.u * 3.4; width: tv.u * 0.9; height: tv.u * 3.4; radius: width / 2; color: tv.ak }
-                        Rectangle { x: -tv.u * 0.45; y: -tv.u * 3.4; width: tv.u * 0.9; height: tv.u * 0.9; radius: width / 2; color: tv.koyu }
+                        x: -tv.u * (0.2 + index * 0.6); y: -tv.u * 0.9
+                        z: index === 0 ? -1 : 0
+                        rotation: (tv.kos ? -62 : -8) - index * 14 - (index === 0 ? tv.kulak : 0)
+                        Sekil { u: tv.u; renk: parent.index === 0 ? tv.golge : tv.ak; d: "M-.42 .3C-.9 -1.4 -.85 -3.1 -.1 -4.2C.65 -3.2 .75 -1.4 .45 .3Z" }
+                        Sekil { u: tv.u; renk: tv.koyu; d: "M-.55 -3.35C-.45 -3.7 -.3 -3.95 -.1 -4.2C.15 -3.9 .3 -3.6 .42 -3.25Z" }
                     }
                 }
+                Sekil { u: tv.u; renk: tv.ak; d: "M-1.5 .1C-1.5 -1 -.6 -1.6 .4 -1.4C1.3 -1.2 2.1 -.6 2.2 .1C2.2 .8 1.5 1.1 .6 1.2C-.5 1.3 -1.4 1 -1.5 .1Z" }
+                Sekil { u: tv.u; renk: tv.golge; d: "M2.25 .05A.26 .22 0 1 1 1.75 .05A.26 .22 0 1 1 2.25 .05Z" }
+                Rectangle { x: tv.u * 0.55; y: -tv.u * 0.75; width: Math.max(1.3, tv.u * 0.62); height: width; radius: width / 2; color: tv.koyu }   // göz
             }
-            // arka bacak (koşarken açılır)
-            Rectangle { visible: tv.kos; x: -tv.u * 3.6; y: -tv.u * 1.4; width: tv.u * 3.2; height: tv.u * 0.9; radius: height / 2; color: tv.ak; rotation: 12 }
-            Rectangle { visible: tv.kos; x: tv.u * 1.6; y: -tv.u * 1.2; width: tv.u * 2.4; height: tv.u * 0.7; radius: height / 2; color: tv.ak; rotation: -18 }
         }
     }
     Tavsan {}
@@ -895,6 +979,21 @@ Item {
         if (samurT >= s.sure) { samurI++; samurT = 0; }
     }
     readonly property bool samurSuda: samurHal === "yuz" && samurD > 0.003 || samurHal === "dal" || samurHal === "sirt"
+    component SmBas: Item {
+        property Item sahip
+        Sekil { u: sahip.u; renk: sahip.renk; d: "M-1.6 .2C-1.7 -.9 -.8 -1.5 .3 -1.4C1.3 -1.3 2.2 -.9 2.4 -.2C2.5 .5 1.8 .9 .8 1C-.4 1.1 -1.5 1 -1.6 .2Z" }
+        Sekil { u: sahip.u; renk: sahip.acik; d: "M2.35 0C2.3 .6 1.7 .9 .8 1C0 1.05 -.8 1 -1.3 .7C-.4 .5 .4 .1 1.2 0C1.7 -.1 2.1 -.1 2.35 0Z" }
+        Sekil { u: sahip.u; renk: sahip.koyu; d: "M2.5 -.35A.3 .26 0 1 1 1.9 -.35A.3 .26 0 1 1 2.5 -.35ZM1.05 -.6A.24 .24 0 1 1 .57 -.6A.24 .24 0 1 1 1.05 -.6ZM-.7 -1.15A.36 .32 0 1 1 -1.4 -1.05A.36 .32 0 1 1 -.7 -1.15Z" }
+    }
+    component SmBacak: Bacak {
+        property Item sahip
+        property Item kap
+        property bool arka: false
+        u: sahip.u; l1: 1.2; l2: 1.2; w0: arka ? 1.9 : 1.4; w1: 0.95; w2: 0.75; pl: 1.2; ph: 0.5
+        x: sahip.u * (arka ? -2.4 : 2.7); y: -sahip.u * 2.2
+        visible: !kap.kay
+        a1: kap.kos ? (arka ? 45 - 85 * kap.yay : -45 + 80 * kap.yay) : 0
+    }
     component Samur: Item {
         id: sm
         property bool yansima: false
@@ -907,11 +1006,13 @@ Item {
         x: c.samurX * c.ww
         y: yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : (c.yM + c.samurD) * c.hh - c.hh * 0.0004
         transform: [Scale { xScale: c.samurYon; yScale: sm.yansima ? -0.8 : 1 }]
+        // v8.1: yassı baş, açık boğaz, kalın köklü sivri kuyruk; karada sırtını yay gibi büküp sekerek koşar
+        readonly property color koyu: c.carp(Qt.rgba(0.12, 0.09, 0.08, 1), c.parlak)
         // suda: yalnızca başı ve sırtı görünür, arkasında V şeklinde iz
         Item {
             visible: c.samurHal === "yuz" && !sm.karada
-            Rectangle { x: -sm.u * 5; y: -sm.u * 1.0; width: sm.u * 7; height: sm.u * 1.6; radius: height / 2; color: sm.renk }
-            Rectangle { x: sm.u * 1.2; y: -sm.u * 2.0; width: sm.u * 2.6; height: sm.u * 2.0; radius: height / 2; color: sm.renk }
+            Sekil { u: sm.u; renk: sm.renk; d: "M-6.6 .5C-6 0 -5.2 -.2 -4.6 .1C-3.6 -1 -1.6 -1.3 .2 -.9C1 -.7 1.6 -.2 1.8 .5Z" }
+            SmBas { sahip: sm; x: sm.u * 2.4; y: -sm.u * (0.95 + 0.12 * Math.sin(c.zaman * 2.2)); rotation: -4 }
             Repeater {
                 model: 2
                 Rectangle {
@@ -929,36 +1030,58 @@ Item {
         Item {
             visible: c.samurHal === "sirt"
             y: -sm.u * 0.2 * Math.sin(c.zaman * 1.3)
-            Rectangle { x: -sm.u * 5; y: -sm.u * 1.6; width: sm.u * 9; height: sm.u * 2.2; radius: height / 2; color: sm.renk }
-            Rectangle { x: -sm.u * 3; y: -sm.u * 2.0; width: sm.u * 5.5; height: sm.u * 1.2; radius: height / 2; color: sm.acik }
-            Rectangle { x: sm.u * 3.4; y: -sm.u * 2.6; width: sm.u * 2.4; height: sm.u * 2.0; radius: height / 2; color: sm.renk }
-            Rectangle {   // balık
+            rotation: 1.5 * Math.sin(c.zaman * 0.9)
+            Sekil { u: sm.u; renk: sm.renk; d: "M-9 -.9C-7.4 -.9 -6.2 -.6 -5 -.7C-3.4 -1.9 .4 -2.3 2.8 -1.4C3.8 -.9 3.8 .3 3 .6L-4.4 .6C-6 .3 -7.6 -.2 -9 -.9Z" }
+            Sekil { u: sm.u; renk: sm.acik; d: "M-4 -1.25C-2 -2.1 .8 -2.1 2.8 -1.4C2.2 -.7 .8 -.5 -.8 -.5C-2.2 -.5 -3.4 -.7 -4 -1.25Z" }
+            Sekil { u: sm.u; renk: sm.koyu; cizgi: 0.55; d: "M-4.2 -1.3L-5 -2.2M-3.4 -1.6L-3.9 -2.5" }     // arka ayaklar havada
+            Item {   // baş: çenesi göğsünde, balığa bakar
+                x: sm.u * 4.0; y: -sm.u * 1.7
+                rotation: c.samurBalik ? 5 * Math.sin(c.zaman * 5) : 0
+                transform: Scale { xScale: -1 }
+                SmBas { sahip: sm; rotation: 14 }
+            }
+            Sekil {   // ön patiler
+                u: sm.u; renk: sm.renk; cizgi: 0.75
+                d: "M1.6 -1.6C1.3 -2.2 1.2 -2.6 1.3 -3"
+                rotation: c.samurBalik ? 4 * Math.sin(c.zaman * 5) : 10
+            }
+            Item {   // balık
                 visible: c.samurBalik
-                x: sm.u * 0.8; y: -sm.u * (3.2 + 0.4 * Math.sin(c.zaman * 5))
-                width: sm.u * 3.0; height: sm.u * 1.0; radius: height / 2
-                color: c.carp(Qt.rgba(0.72, 0.77, 0.83, 1), c.kararma * 1.2)
-                rotation: -15
+                x: sm.u * 1.2; y: -sm.u * (3.1 + 0.25 * Math.sin(c.zaman * 5))
+                rotation: -18 + 8 * Math.sin(c.zaman * 5)
+                Sekil { u: sm.u; renk: c.carp(Qt.rgba(0.72, 0.77, 0.83, 1), c.kararma * 1.2); d: "M1.7 0C1 -.8 -.4 -.8 -1.3 -.1L-2.3 -.8C-2.1 -.2 -2.1 .2 -2.3 .8L-1.3 .1C-.4 .8 1 .8 1.7 0Z" }
+                Sekil { u: sm.u; renk: sm.koyu; d: "M1.2 -.15A.16 .16 0 1 1 .88 -.15A.16 .16 0 1 1 1.2 -.15Z" }
             }
         }
         // karada: uzun gövde, kısa bacaklar; kayarken göbeği yerde, bacakları geride
         Item {
+            id: smk
             visible: sm.karada
             readonly property bool kay: c.samurHal === "kay"
-            readonly property real adim: Math.sin(c.zaman * 14)
-            Rectangle { x: -sm.u * 6.5; y: parent.kay ? -sm.u * 1.0 : -sm.u * 1.6; width: sm.u * 5; height: sm.u * 1.2; radius: height / 2; color: sm.renk; rotation: parent.kay ? 0 : 6 }   // kuyruk
-            Rectangle { x: -sm.u * 3.5; y: parent.kay ? -sm.u * 2.2 : -sm.u * (3.8 + (c.samurHal === "kos" ? 0.5 * Math.abs(parent.adim) : 0))
-                        width: sm.u * 8; height: sm.u * 2.4; radius: height / 2; color: sm.renk }
-            Rectangle { x: sm.u * 3.6; y: parent.kay ? -sm.u * 2.2 : (c.samurHal === "bak" ? -sm.u * 5.6 : -sm.u * 4.4)
-                        width: sm.u * 2.6; height: sm.u * 2.0; radius: height / 2; color: sm.renk }
-            Repeater {
-                model: parent.kay ? 0 : 2
-                Rectangle {
-                    required property int index
-                    x: sm.u * (-2.5 + index * 5.2); y: -sm.u * 1.8
-                    width: sm.u * 0.9; height: sm.u * 1.8; color: sm.renk
-                    transformOrigin: Item.Top
-                    rotation: c.samurHal === "kos" ? 30 * parent.adim * (index ? 1 : -1) : 0
+            readonly property bool kos: c.samurHal === "kos"
+            readonly property real faz: c.zaman * 13
+            readonly property real yay: kos ? 0.5 + 0.5 * Math.sin(faz) : 0       // 1: sırtı bükülmüş, ayakları altında toplanmış
+            y: kay ? sm.u * 1.55 : -sm.u * 0.7 * yay
+            Sekil { u: sm.u; renk: sm.renk; y: -sm.u * (smk.kay ? 2.0 : 2.5); x: -sm.u * 3.2; rotation: smk.kay ? 0 : (smk.kos ? 14 - 20 * smk.yay : -12 + 4 * Math.sin(c.zaman * 1.5))
+                    d: "M1 -1.1C-1.4 -.9 -4 -.4 -6.2 .7C-4 1.1 -1.2 1.2 1 .9Z" }                                                                 // kuyruk
+            SmBacak { sahip: sm; kap: smk; arka: true; x: -sm.u * 1.6; renk: Qt.darker(sm.renk, 1.3) }
+            SmBacak { sahip: sm; kap: smk; x: sm.u * 3.4; renk: Qt.darker(sm.renk, 1.3) }
+            Item {   // gövde
+                transform: Scale { origin.y: -sm.u * 1.6; yScale: 1 + 0.42 * smk.yay; xScale: 1 - 0.13 * smk.yay }
+                Sekil { u: sm.u; renk: sm.renk; d: "M-4 -2.2C-3.9 -3.6 -2.4 -4 -.8 -3.9C1.2 -3.8 2.8 -4.2 4 -3.9C4.9 -3.6 4.9 -2.4 4 -1.9C2.6 -1.4 .8 -1.6 -.8 -1.5C-2.4 -1.2 -3.9 -1.2 -4 -2.2Z" }
+                Sekil { u: sm.u; renk: sm.acik; opacity: 0.7; d: "M4.6 -2.8C4.6 -2.2 4.2 -1.9 3.8 -1.8C2.6 -1.4 .8 -1.6 -.8 -1.5C.4 -2 2.6 -2 4.6 -2.8Z" }
+            }
+            SmBacak { sahip: sm; kap: smk; arka: true; renk: sm.renk }
+            SmBacak { sahip: sm; kap: smk; renk: sm.renk }
+            Item {   // boyun ve baş: durunca başını kaldırıp bakar
+                x: sm.u * 3.7; y: -sm.u * 3.0
+                property real kalk: c.samurHal === "bak" ? 1 : 0
+                Behavior on kalk { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
+                Item {
+                    rotation: -58 * parent.kalk
+                    Sekil { u: sm.u; renk: sm.renk; d: "M-1.2 -1C.2 -1.2 1.6 -1.1 2.6 -.9L2.6 .7C1.6 1 .2 1.2 -1.2 1Z" }
                 }
+                SmBas { sahip: sm; x: sm.u * (2.9 - 1.0 * parent.kalk); y: -sm.u * (0.3 + 2.4 * parent.kalk); rotation: parent.kalk > 0.5 ? 6 * Math.sin(c.zaman * 1.6) : (smk.kos ? -10 * smk.yay : 0) }
             }
         }
     }
@@ -1042,34 +1165,49 @@ Item {
         x: c.penguenX * c.ww
         y: yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : c.yM * c.hh - c.hh * 0.0004
         transform: [Scale { xScale: c.penguenYon; yScale: pg.yansima ? -0.8 : 1 }]
+        // v8.1: imparator penguen: damla gövde, sarı boyun lekesi, sivri kanatçık; kayarken başını kaldırıp bakar
+        readonly property color sari: c.carp(Qt.rgba(0.95, 0.74, 0.36, 1), c.kararma * 1.15)
+        readonly property real sal: c.penguenHal === "yuru" ? Math.sin(c.zaman * 7) : 0
+        // ayaklar: paytak paytak, sırayla kalkar
+        Repeater {
+            model: pg.kay ? 0 : 2
+            Item {
+                required property int index
+                x: pg.u * (-0.9 + index * 1.5); y: -pg.u * 0.75 * Math.max(0, index ? pg.sal : -pg.sal)
+                Sekil { u: pg.u; renk: pg.turuncu; d: "M-.7 -.7L.4 -.75L1.5 -.25L1.1 -.15L1.5 .05L.8 0L.7 .2L.1 0L-.6 0Z" }
+            }
+        }
         Item {
-            rotation: pg.kay ? 80 : (c.penguenHal === "yuru" ? 7 * Math.sin(c.zaman * 7) : 0)
-            transformOrigin: Item.Bottom
-            y: pg.kay ? -pg.u * 1.6 : 0
-            Rectangle { x: -pg.u * 2.4; y: -pg.u * 8.0; width: pg.u * 4.8; height: pg.u * 7.6; radius: width / 2; color: pg.siyah }
-            Rectangle { x: -pg.u * 0.6; y: -pg.u * 6.6; width: pg.u * 3.0; height: pg.u * 6.0; radius: width / 2; color: pg.beyaz }
-            Rectangle { x: -pg.u * 1.5; y: -pg.u * 10.2; width: pg.u * 3.6; height: pg.u * 3.4; radius: width / 2; color: pg.siyah }   // baş
-            Rectangle { x: pg.u * 0.9; y: -pg.u * 9.2; width: Math.max(1, pg.u * 0.6); height: width; radius: width / 2; color: pg.beyaz }   // göz
-            Rectangle { x: pg.u * 1.9; y: -pg.u * 8.6; width: pg.u * 1.5; height: pg.u * 0.6; radius: height / 2; color: pg.turuncu }   // gaga
-            Item {   // v8: yazın küçük hasır şapka
-                visible: c.mev === "yaz"
-                Rectangle { x: -pg.u * 2.4; y: -pg.u * 10.4; width: pg.u * 5.2; height: pg.u * 0.7; radius: height / 2; color: c.carp(Qt.rgba(0.86, 0.74, 0.48, 1), c.kararma * 1.2) }
-                Rectangle { x: -pg.u * 1.3; y: -pg.u * 11.8; width: pg.u * 2.8; height: pg.u * 1.6; radius: pg.u * 0.5; color: c.carp(Qt.rgba(0.86, 0.74, 0.48, 1), c.kararma * 1.2) }
-                Rectangle { x: -pg.u * 1.3; y: -pg.u * 10.8; width: pg.u * 2.8; height: pg.u * 0.5; color: c.carp(Qt.rgba(0.75, 0.38, 0.42, 1), c.kararma * 1.2) }
-            }
-            Rectangle {   // kanatçık: çırparken kalkar
-                x: -pg.u * 1.6; y: -pg.u * 6.8
-                width: pg.u * 1.0; height: pg.u * 4.2; radius: width / 2; color: pg.siyah
-                transformOrigin: Item.Top
-                rotation: c.penguenHal === "cirp" ? 30 + 30 * Math.sin(c.zaman * 16) : (pg.kay ? 150 : 12)
-            }
-            Repeater {   // ayaklar
-                model: pg.kay ? 0 : 2
-                Rectangle {
-                    required property int index
-                    x: pg.u * (-1.2 + index * 1.6); y: -pg.u * 0.6 - (c.penguenHal === "yuru" && (index === 0) === (Math.sin(c.zaman * 7) > 0) ? pg.u * 0.4 : 0)
-                    width: pg.u * 1.6; height: pg.u * 0.6; radius: height / 2; color: pg.turuncu
+            rotation: pg.kay ? 82 : 7 * pg.sal
+            y: pg.kay ? -pg.u * 1.9 : -pg.u * 0.25 * Math.abs(pg.sal)
+            x: pg.kay ? -pg.u * 4 : 0
+            Sekil { visible: pg.kay; u: pg.u; renk: pg.turuncu; d: "M-1.4 -.6L-1.9 1.4L-1 1L-.6 1.5L-.2 -.4ZM.4 -.5L.2 1.3L.9 .9L1.4 1.3L1.4 -.6Z" }     // geriye uzanan ayaklar
+            Sekil { u: pg.u; renk: pg.siyah; d: "M-1.8 -.2L-3.2 .1C-3 -1 -2.8 -1.6 -2.7 -2.2C-3 -4.6 -2.4 -6.8 -1.2 -8.2L1.3 -8.2C2.5 -6.8 2.9 -4.6 2.5 -2.2C2.3 -1 1.5 -.3 .5 -.3Z" }
+            Sekil { u: pg.u; renk: pg.beyaz; d: "M.4 -8C1.9 -7.4 2.8 -4.6 2.45 -2.2C2.2 -1 1.4 -.4 .4 -.4C-.9 -.5 -1.4 -1.8 -1.2 -3.6C-1 -5.4 -.6 -7 .4 -8Z" }
+            Sekil { u: pg.u; renk: pg.sari; opacity: 0.8; d: "M.5 -8.1C1.5 -7.7 2 -6.9 2.2 -6.1C1.4 -6.2 .5 -6.5 .1 -7.2Z" }
+            // baş: kayarken öne bakmak için kalkar
+            Item {
+                x: pg.u * 0.1; y: -pg.u * 8.4
+                rotation: pg.kay ? -66 : (c.penguenHal === "bak" ? 5 * Math.sin(c.zaman * 1.6) : -pg.sal * 5)
+                Sekil { u: pg.u; renk: pg.siyah; d: "M-1.5 .7C-1.9 -.7 -1.5 -2.3 0 -2.5C1.2 -2.6 1.9 -1.9 2 -1.1L2.1 -.2C2 .5 1.6 .9 1.3 1.1Z" }
+                Sekil { u: pg.u; renk: pg.siyah; d: "M1.7 -1.5C2.6 -1.4 3.4 -1 3.9 -.4C3.2 -.5 2.6 -.5 1.9 -.4Z" }
+                Sekil { u: pg.u; renk: pg.turuncu; d: "M1.9 -.55C2.5 -.6 3 -.55 3.5 -.4C2.9 -.2 2.4 -.15 1.9 -.25Z" }
+                Sekil { u: pg.u; renk: pg.sari; d: "M-.6 -.9C.1 -1.1 .5 -.4 .4 .3C.3 .9 0 1.2 -.4 1.1C-.8 .6 -1 -.4 -.6 -.9Z" }
+                Rectangle { x: pg.u * 0.85; y: -pg.u * 1.75; width: Math.max(1, pg.u * 0.42); height: width; radius: width / 2; color: pg.beyaz }
+                Item {   // v8: yazın küçük hasır şapka
+                    visible: c.mev === "yaz"
+                    y: -pg.u * 2.1; x: pg.u * 0.1
+                    rotation: -8
+                    readonly property color hasir: c.carp(Qt.rgba(0.86, 0.74, 0.48, 1), c.kararma * 1.2)
+                    Sekil { u: pg.u; renk: parent.hasir; d: "M-2.7 .3C-1.6 -.2 1.6 -.2 2.7 .3C1.4 .7 -1.4 .7 -2.7 .3Z" }
+                    Sekil { u: pg.u; renk: Qt.lighter(parent.hasir, 1.06); d: "M-1.4 .1C-1.4 -1.1 -.9 -1.6 0 -1.6C.9 -1.6 1.4 -1.1 1.4 .1Z" }
+                    Sekil { u: pg.u; renk: c.carp(Qt.rgba(0.75, 0.38, 0.42, 1), c.kararma * 1.2); d: "M-1.42 -.35C-.6 -.15 .6 -.15 1.42 -.35L1.42 .1C.6 .3 -.6 .3 -1.42 .1Z" }
                 }
+            }
+            Item {   // kanatçık: çırparken kalkar
+                x: -pg.u * 0.7; y: -pg.u * 7.3
+                rotation: c.penguenHal === "cirp" ? 48 + 34 * Math.sin(c.zaman * 16) : (pg.kay ? 22 : 9 + 6 * pg.sal)
+                Sekil { u: pg.u; renk: Qt.lighter(pg.siyah, 1.35); d: "M-.9 0C-1 -.7 .5 -.8 .7 0C.9 1.5 .6 3.1 -.1 4.6C-.4 4.9 -.6 4.7 -.6 4.4C-1 2.9 -1 1.4 -.9 0Z" }
             }
         }
     }
@@ -1103,9 +1241,10 @@ Item {
             opacity: 0.40 * c.gece
             scale: 1.5
             transformOrigin: Item.Bottom
-            Rectangle { x: -vs.u * 2.6; y: -vs.u * 2.0; width: vs.u * 5.2; height: vs.u * 4.4; radius: vs.u * 2.0; color: "#05070a" }
-            Rectangle { x: -vs.u * 2.4; y: -vs.u * 4.2; width: vs.u * 0.9; height: vs.u * 2.8; color: "#05070a"; rotation: -12 }
-            Rectangle { x: vs.u * 1.5; y: -vs.u * 4.2; width: vs.u * 0.9; height: vs.u * 2.8; color: "#05070a"; rotation: 12 }
+            // v8.1: püsküllü kulaklar, yanak sakalları, otların arasından seçilen omuzlar
+            x: c.vasakBak * vs.u * 0.9
+            Sekil { u: vs.u; renk: "#05070a"; d: "M-2.3 -1.6L-2.75 -3.5L-3 -4.9L-2.3 -3.9C-1.8 -3.4 -1.3 -2.9 -1 -2.4C-.4 -2.6 .4 -2.6 1 -2.4C1.3 -2.9 1.8 -3.4 2.3 -3.9L3 -4.9L2.75 -3.5L2.3 -1.6C2.7 -.9 2.8 -.2 2.6 .5L3.3 1.9L2.2 1.5L2 2.6L1.2 1.8C.6 2.2 -.6 2.2 -1.2 1.8L-2 2.6L-2.2 1.5L-3.3 1.9L-2.6 .5C-2.8 -.2 -2.7 -.9 -2.3 -1.6Z" }
+            Sekil { u: vs.u; renk: "#05070a"; opacity: 0.8; d: "M-2.2 1.4C-3.6 2 -4.4 3.2 -4.6 4.8L4.6 4.8C4.4 3.2 3.6 2 2.2 1.4Z" }
         }
         Repeater {
             model: 2
@@ -1186,33 +1325,29 @@ Item {
             x: q.x * c.ww; y: q.y + u * 0.6
             opacity: q.opak
             transform: Scale { xScale: kt.q.yuru ? (kt.index === 0 ? c.kurtYon : c.kurtYon) : (c.ayNokta.x * c.ww < kt.x ? -1 : 1) }
-            Repeater {   // bacaklar
-                model: kt.q.otur ? 2 : 4
-                Rectangle {
+            // v8.1: yeleli, dik kulaklı gerçek kurt silueti; otururken göğsü önde, ulurken boynu geriye yatar
+            Repeater {
+                model: kt.q.otur ? 0 : 4
+                Bacak {
                     required property int index
-                    x: kt.q.otur ? kt.u * (0.6 + index * 1.1) : kt.u * (-4 + (index % 2) * 1.1 + Math.floor(index / 2) * 7)
-                    y: -kt.u * 5; width: kt.u * 1.0; height: kt.u * 5; color: kt.renk
-                    transformOrigin: Item.Top
-                    rotation: kt.q.yuru ? 20 * kt.adim * (index % 2 ? 1 : -1) : 0
+                    readonly property bool arka: index < 2
+                    u: kt.u; l1: arka ? 3.0 : 2.7; l2: arka ? 3.1 : 3.0; w0: arka ? 2.6 : 1.7; w1: 1.0; w2: 0.75; pl: 1.3; ph: 0.6
+                    x: kt.u * ((arka ? -4.0 : 3.4) + (index % 2) * 0.7); y: -kt.u * 5.7
+                    a1: arka ? -12 : 2; a2: arka ? 22 : -2
+                    renk: kt.renk; yuruyor: true; acik: 22; diz: 42
+                    faz: c.zaman * 6 + kt.index + (arka ? 0 : Math.PI / 2) + (index % 2) * Math.PI
                 }
             }
-            Rectangle {   // gövde: otururken dikleşir
-                x: kt.q.otur ? -kt.u * 2.4 : -kt.u * 5; y: kt.q.otur ? -kt.u * 8.6 : -kt.u * 8.2
-                width: kt.q.otur ? kt.u * 5.2 : kt.u * 11; height: kt.q.otur ? kt.u * 8.6 : kt.u * 4.0; radius: kt.q.otur ? kt.u * 2.4 : kt.u * 2.0
-                color: kt.renk
-            }
-            Rectangle {   // kuyruk
-                x: kt.q.otur ? -kt.u * 6.5 : -kt.u * 9.5; y: kt.q.otur ? -kt.u * 1.4 : -kt.u * 7.0
-                width: kt.u * 5; height: kt.u * 1.4; radius: height / 2; color: kt.renk
-                rotation: kt.q.otur ? 0 : 18
-            }
+            Sekil { visible: !kt.q.otur; u: kt.u; renk: kt.renk; d: "M-5.8 -7.2C-5.4 -8.4 -4.2 -8.7 -2.8 -8.5C-.6 -8.2 1.4 -8.6 3 -9.4C4.4 -10 6 -10.2 6.8 -9.6C7 -8.4 6 -6.6 5.2 -5.6C4.4 -4.6 3.4 -4.5 2.4 -4.6C1 -4.9 -.6 -5.4 -2.2 -5.2C-3.4 -4.8 -4.6 -4.8 -5.4 -5.4C-6 -5.9 -6 -6.6 -5.8 -7.2Z" }
+            Sekil { visible: !kt.q.otur; u: kt.u; renk: kt.renk; d: "M-5 -8.2C-7 -7.8 -8.4 -6 -9 -3.6C-7.8 -3.4 -6.4 -4.8 -5 -6Z" }
+            Sekil { visible: kt.q.otur; u: kt.u; renk: kt.renk; d: "M-2.8 0C-4.2 -.8 -4.3 -2.8 -3.4 -4.4C-2.4 -6 -1.2 -7.2 -.5 -8.8C.2 -10 1.6 -10.4 2.8 -9.8C3.7 -8.6 3.6 -6.8 3 -5.2L2.9 -.4L3.5 0L1.4 0L1.2 -2.2L.2 0Z" }
+            Sekil { visible: kt.q.otur; u: kt.u; renk: kt.renk; d: "M-2 -1.7C-5 -1.9 -7 -1.4 -8.6 -.1C-6.8 .3 -4.6 .2 -2 0Z" }
             Item {   // baş: ulurken aya kalkar
-                x: kt.q.otur ? kt.u * 1.6 : kt.u * 5.6; y: kt.q.otur ? -kt.u * 9.6 : -kt.u * 9.0
-                rotation: kt.q.ulu ? -55 : (kt.q.otur ? -5 : 8)
+                x: kt.q.otur ? kt.u * 1.6 : kt.u * 6.0; y: kt.q.otur ? -kt.u * 9.9 : -kt.u * 9.3
+                rotation: kt.q.ulu ? -58 : (kt.q.otur ? -4 : 10)
                 Behavior on rotation { NumberAnimation { duration: 700; easing.type: Easing.InOutQuad } }
-                Rectangle { x: -kt.u * 1.4; y: -kt.u * 1.8; width: kt.u * 3.6; height: kt.u * 3.0; radius: kt.u * 1.2; color: kt.renk }
-                Rectangle { x: kt.u * 1.6; y: -kt.u * 0.9; width: kt.u * 2.6; height: kt.u * 1.4; radius: kt.u * 0.6; color: kt.renk }
-                Rectangle { x: -kt.u * 0.8; y: -kt.u * 3.4; width: kt.u * 1.1; height: kt.u * 2.0; color: kt.renk; rotation: -8 }
+                Sekil { u: kt.u; renk: kt.renk; d: "M-2 1.4C-2.3 .2 -1.9 -.9 -1.2 -1.6L-1.3 -3.7L-.1 -2.3L.5 -2.2C1.3 -2 1.8 -1.6 2.3 -1.1L4.4 -.5C4.8 -.2 4.7 .3 4.3 .4L2.2 .8C1.4 1.4 .4 1.9 -.6 2.2Z" }
+                Sekil { visible: kt.q.ulu; u: kt.u; renk: kt.renk; d: "M1.6 .6L3.6 1.5C3.4 1.9 3 1.9 2.6 1.8L1 1.4Z" }     // açık çene
             }
         }
     }
@@ -1253,75 +1388,77 @@ Item {
         musHal = s.hal;
         if (musT >= s.sure) { musI++; musT = 0; }
     }
+    component MuBacak: Bacak {
+        property Item sahip
+        property bool arka: false
+        property real kay: 0
+        u: sahip.u; l1: arka ? 5.2 : 5.0; l2: arka ? 5.4 : 5.8; w0: arka ? 4.0 : 2.7; w1: 1.35; w2: 0.95; pl: 1.4; ph: 0.9
+        x: sahip.u * ((arka ? -5.2 : 4.4) + kay); y: -sahip.u * 10.3
+        a1: arka ? -10 : 1; a2: arka ? 19 : -1
+        yuruyor: sahip.yuruyor; acik: 13; diz: 34
+        renkPati: sahip.koyu
+    }
+    component Kurek: Item {   // kürek boynuz ve sarkan yosun
+        property Item sahip
+        property color br: sahip.boynuz
+        property int no: 0
+        Sekil { u: sahip.u; renk: parent.br; d: "M.4 .3C-.6 .2 -1.6 -.4 -2.2 -1.2C-3.4 -1.2 -5 -1.8 -6 -3C-6.3 -3.8 -6.4 -4.6 -6.2 -5.4C-5.8 -4.8 -5.4 -4.3 -4.9 -4C-5 -4.9 -4.9 -5.8 -4.5 -6.6C-4.2 -5.8 -3.9 -5.1 -3.4 -4.6C-3.3 -5.5 -3 -6.3 -2.5 -7C-2.3 -6 -2 -5.2 -1.6 -4.6C-1.3 -5.3 -.9 -5.9 -.3 -6.4C-.3 -5.2 -.2 -4.2 -.5 -3.3C-.7 -2.6 -.9 -2 -.8 -1.5C-.4 -.9 .2 -.6 .8 -.5ZM0 -.4C.9 -.9 1.6 -1.7 1.9 -2.8C2.5 -1.8 2.1 -.5 1 .2Z" }
+        Repeater {
+            model: 3
+            Item {
+                required property int index
+                x: sahip.u * (-5.2 + index * 1.7); y: -sahip.u * (2.1 - index * 0.55)
+                rotation: 9 * Math.sin(c.zaman * 1.7 + index * 1.3 + parent.no) - parent.parentRot
+                Sekil { u: sahip.u; renk: sahip.yosun; cizgi: 0.42; d: parent.index === 1 ? "M0 0C.4 .9 -.3 1.6 .1 2.6" : (parent.index === 0 ? "M0 0C-.4 .7 .3 1.2 0 1.9" : "M0 0C.3 .5 -.2 1 .1 1.5") }
+            }
+        }
+        property real parentRot: 0
+    }
     component Mus: Item {
         id: mu
         property bool yansima: false
         readonly property real u: c.hh * 0.00135
         readonly property bool yuruyor: c.musHal === "yuru"
-        readonly property real adim: Math.sin(c.zaman * 3.2)
-        readonly property color renk: c.carp(Qt.rgba(0.30, 0.22, 0.16, 1), c.kararma * 1.1)
-        readonly property color koyu: c.carp(Qt.rgba(0.18, 0.13, 0.10, 1), c.kararma * 1.1)
-        readonly property color bacak: c.carp(Qt.rgba(0.52, 0.47, 0.42, 1), c.kararma)
-        readonly property color boynuz: c.carp(Qt.rgba(0.72, 0.64, 0.52, 1), c.kararma * 1.1)
+        readonly property bool iciyor: c.musHal === "ic"
+        readonly property real faz: c.zaman * 3.2
+        readonly property color renk: c.carp(Qt.rgba(0.31, 0.22, 0.16, 1), c.kararma * 1.1)
+        readonly property color koyu: c.carp(Qt.rgba(0.21, 0.15, 0.11, 1), c.kararma * 1.1)
+        readonly property color bacak: c.carp(Qt.rgba(0.55, 0.49, 0.43, 1), c.kararma)
+        readonly property color boynuz: c.carp(Qt.rgba(0.74, 0.65, 0.52, 1), c.kararma * 1.1)
         readonly property color yosun: c.carp(Qt.rgba(0.36, 0.48, 0.26, 1), c.kararma * 1.2)
         visible: c.olay === "mus"
         opacity: yansima ? 0.33 : 1
         x: c.musX * c.ww
         y: yansima ? c.yansiY(c.yM * c.hh - c.hh * 0.0004) : c.yM * c.hh - c.hh * 0.0004
         transform: [Scale { xScale: c.musYon; yScale: mu.yansima ? -0.8 : 1 }]
-        Repeater {   // uzun bacaklar
-            model: 4
-            Rectangle {
-                required property int index
-                x: mu.u * (-6 + (index % 2) * 1.4 + Math.floor(index / 2) * 9.5); y: -mu.u * 10
-                width: mu.u * 1.2; height: mu.u * 10.2; color: index % 2 ? mu.bacak : Qt.darker(mu.bacak, 1.2)
-                transformOrigin: Item.Top
-                rotation: mu.yuruyor ? 14 * mu.adim * (index % 2 === 0 ? 1 : -1) : 0
-            }
-        }
-        Rectangle { x: -mu.u * 7.8; y: -mu.u * 15.2; width: mu.u * 16; height: mu.u * 6.2; radius: height / 2; color: mu.renk }   // gövde
-        Rectangle { x: mu.u * 1.6; y: -mu.u * 17.0; width: mu.u * 7.0; height: mu.u * 6.0; radius: mu.u * 3; color: mu.koyu }     // kambur omuz
-        // boyun ve baş: su içerken suya eğilir
+        // v8.1: kambur omuz, düşük sağrı, uzun sarkık burun, sakal ve kürek gibi iki boynuz
+        property real boyunK: iciyor ? 74 : (c.musHal === "bak" ? -14 : 2)      // boynun eğimi (0: hafif aşağı ileri)
+        property real basK: iciyor ? 74 : (c.musHal === "bak" ? 8 : 22)
+        Behavior on boyunK { NumberAnimation { duration: 2000; easing.type: Easing.InOutQuad } }
+        Behavior on basK { NumberAnimation { duration: 2000; easing.type: Easing.InOutQuad } }
+        MuBacak { sahip: mu; arka: true; kay: 1.3; renk: Qt.darker(mu.renk, 1.3); renkAlt: Qt.darker(mu.bacak, 1.35); faz: mu.faz + Math.PI }
+        MuBacak { sahip: mu; kay: 1.2; renk: Qt.darker(mu.koyu, 1.2); renkAlt: Qt.darker(mu.bacak, 1.35); faz: mu.faz + Math.PI * 1.5 }
+        // boyun ve baş (gövdenin arkasında başlar): su içerken suya eğilir
         Item {
-            x: mu.u * 7.5; y: -mu.u * 14.5
-            rotation: c.musHal === "ic" ? 88 + 3 * Math.sin(c.zaman * 1.1) : (c.musHal === "bak" ? -6 + 4 * Math.sin(c.zaman * 0.6) : 4)
-            Behavior on rotation { NumberAnimation { duration: 1800; easing.type: Easing.InOutQuad } }
-            Rectangle { x: -mu.u * 1.4; y: -mu.u * 4.0; width: mu.u * 3.8; height: mu.u * 5.5; radius: mu.u * 1.6; color: mu.koyu; rotation: 25; transformOrigin: Item.Bottom }
+            x: mu.u * 6.0; y: -mu.u * (14.2 - 1.3 * Math.max(0, mu.boyunK) / 74)
+            rotation: mu.boyunK + (mu.iciyor ? 2 * Math.sin(c.zaman * 1.1) : 2 * Math.sin(c.zaman * 0.6))
+            Sekil { u: mu.u; renk: mu.koyu; d: "M-3 0C-2.8 -2 -1.2 -3.1 .8 -3C2.4 -2.9 4 -2.4 5.4 -1.8L5.2 1.6C2.8 2.8 0 4 -2.2 4.2C-2.9 3 -3.1 1.4 -3 0Z" }
             Item {
-                x: mu.u * 2.2; y: -mu.u * 4.8
-                Rectangle { x: -mu.u * 1.0; y: -mu.u * 1.8; width: mu.u * 6.2; height: mu.u * 3.0; radius: mu.u * 1.3; color: mu.renk }   // uzun yüz
-                Rectangle { x: mu.u * 3.8; y: -mu.u * 0.6; width: mu.u * 2.0; height: mu.u * 2.0; radius: mu.u * 1.0; color: mu.renk }    // sarkık burun
-                Rectangle { x: mu.u * 0.8; y: mu.u * 0.9; width: mu.u * 1.0; height: mu.u * 2.4; radius: width / 2; color: mu.koyu }      // sakal
-                // kürek boynuzlar ve sarkan yosun
-                Item {
-                    x: -mu.u * 0.2; y: -mu.u * 1.6
-                    Repeater {
-                        model: 2
-                        Item {
-                            required property int index
-                            rotation: index === 0 ? -18 : 16
-                            transformOrigin: Item.Bottom
-                            Rectangle { x: -mu.u * 3.5; y: -mu.u * 2.6; width: mu.u * 5.4; height: mu.u * 2.4; radius: mu.u * 0.9; color: mu.boynuz }
-                            Repeater {
-                                model: 4
-                                Rectangle { required property int index; x: -mu.u * 3.4 + index * mu.u * 1.4; y: -mu.u * 3.6; width: mu.u * 0.6; height: mu.u * 1.4; radius: width / 2; color: mu.boynuz }
-                            }
-                            Repeater {   // yosun
-                                model: 3
-                                Rectangle {
-                                    required property int index
-                                    x: -mu.u * 3.0 + index * mu.u * 1.8; y: -mu.u * 0.4
-                                    width: Math.max(1, mu.u * 0.4); height: mu.u * (1.6 + index * 0.6)
-                                    transformOrigin: Item.Top; rotation: 8 * Math.sin(c.zaman * 1.7 + index * 1.3)
-                                    color: mu.yosun
-                                }
-                            }
-                        }
-                    }
-                }
+                x: mu.u * 5.0; y: -mu.u * 0.4
+                rotation: -parent.rotation + mu.basK
+                Kurek { sahip: mu; x: mu.u * 1.4; y: -mu.u * 1.6; br: Qt.darker(mu.boynuz, 1.3); no: 2; rotation: 26; scale: 0.92; parentRot: rotation }
+                Sekil { u: mu.u; renk: mu.koyu; d: "M-.6 -1.2C-1.6 -2 -2.8 -2 -3.6 -1.5C-3 -.6 -1.8 0 -.8 .1Z" }     // kulak
+                Sekil { u: mu.u; renk: mu.renk; d: "M-1.4 .6C-1.5 -1 -.4 -2 1 -1.9C2.6 -1.8 4.2 -1.2 5.6 -1.2C7 -1.3 8 -.4 7.9 .9C7.9 2.2 7.2 3 6.4 2.8C5.6 2.6 5 1.9 4 1.9C2.6 1.9 1.4 2.6 .2 2.4C-.8 2.2 -1.4 1.6 -1.4 .6Z" }
+                Sekil { u: mu.u; renk: mu.koyu; d: "M.4 2.2C1.2 2.3 1.8 2.2 2.2 2C2.4 3 2.2 4.1 1.6 5C1 4.2 .6 3.2 .4 2.2Z" }     // sakal
+                Sekil { u: mu.u; renk: Qt.darker(mu.koyu, 1.5); d: "M7.5 .1A.4 .5 0 1 1 6.7 .1A.4 .5 0 1 1 7.5 .1ZM1.9 -.7A.36 .36 0 1 1 1.18 -.7A.36 .36 0 1 1 1.9 -.7Z" }
+                Kurek { sahip: mu; x: mu.u * 0.3; y: -mu.u * 1.4; parentRot: rotation }
             }
         }
-        Rectangle { x: -mu.u * 8.4; y: -mu.u * 14.6; width: mu.u * 1.8; height: mu.u * 1.6; radius: width / 2; color: mu.koyu }   // küçük kuyruk
+        Sekil { u: mu.u; renk: mu.koyu; d: "M-7.4 -13.4C-8.4 -13.2 -8.9 -12.2 -8.8 -11.2C-8.2 -11.1 -7.4 -11.6 -6.9 -12.4Z" }                  // küçük kuyruk
+        Sekil { u: mu.u; renk: mu.renk; d: "M-7.6 -11.4C-7.9 -13.4 -6.6 -14.8 -4.6 -14.8C-2.4 -14.8 -.6 -15.2 1 -16.2C2.6 -17.4 4.6 -17.8 6.2 -17C7.8 -16 8.4 -13.8 7.8 -11.8C7.2 -9.8 5.8 -8.6 4 -8.4C2 -8.2 .2 -8.8 -1.8 -9C-3.4 -9.2 -4.4 -8.6 -5.6 -8.8C-7 -9 -7.4 -10.2 -7.6 -11.4Z" }
+        Sekil { u: mu.u; renk: mu.koyu; opacity: 0.75; d: "M1 -16.2C2.6 -17.4 4.6 -17.8 6.2 -17C7.8 -16 8.4 -13.8 7.8 -11.8C7.2 -9.8 5.8 -8.6 4 -8.4C2.4 -10 1.4 -13.4 1 -16.2Z" }
+        MuBacak { sahip: mu; arka: true; renk: mu.renk; renkAlt: mu.bacak; faz: mu.faz }
+        MuBacak { sahip: mu; renk: mu.koyu; renkAlt: mu.bacak; faz: mu.faz + Math.PI * 0.5 }
     }
     Mus {}
     Mus { yansima: true }
@@ -1436,22 +1573,30 @@ Item {
         x: c.kunduzX * c.ww
         y: (c.yM + c.kunduzD) * c.hh - c.hh * 0.0003
         transform: [Scale { xScale: c.kunduzYon }]
-        // suda sırtı ve başı, arkasında V iz
-        Rectangle { x: -kd.u * 5; y: -kd.u * 1.4; width: kd.u * 7.5; height: kd.u * 2.2; radius: height / 2; color: kd.renk }
-        Rectangle { x: kd.u * 1.8; y: -kd.u * 2.6; width: kd.u * 3.2; height: kd.u * 2.6; radius: kd.u * 1.2; color: kd.renk }
-        Rectangle { x: kd.u * 2.2; y: -kd.u * 3.1; width: kd.u * 0.9; height: kd.u * 0.9; radius: width / 2; color: kd.kuyruk }   // kulak
-        Rectangle {   // yassı kuyruk: şaplatırken havaya kalkar
-            x: -kd.u * 8.5; y: -kd.u * 0.8
-            width: kd.u * 4.2; height: kd.u * 1.3; radius: height / 2; color: kd.kuyruk
-            transformOrigin: Item.Right
-            rotation: c.kunduzHal === "sapla" ? -60 * Math.sin(Math.PI * Math.min(1, c.kunduzT / 0.6)) : 0
+        // v8.1: suda tombul sırtı ve küt burunlu başı; yassı, pullu kuyruğu şaplatırken havaya kalkıp suya iner
+        readonly property real sap: c.kunduzHal === "sapla" ? Math.sin(Math.PI * Math.min(1, c.kunduzT / 0.6)) : 0
+        Item {
+            x: -kd.u * 4.4; y: -kd.u * 0.2
+            rotation: 4 + 62 * kd.sap
+            Sekil { u: kd.u; renk: kd.kuyruk; d: "M.6 -.6C-.6 -.8 -2 -1 -3.4 -.9C-5 -.7 -5.4 .2 -4.4 .6C-3 .9 -.8 .7 .6 .5Z" }
+            Sekil { visible: kd.sap > 0.1; u: kd.u; renk: Qt.lighter(kd.kuyruk, 1.4); cizgi: 0.18; d: "M-1.2 -.7L-2 .6M-2.4 -.85L-3.2 .65M-3.6 -.8L-4.2 .5M-1.8 -.75L-1 .6M-3 -.85L-2.2 .65" }
         }
-        Item {   // ağzındaki dal
+        Sekil { u: kd.u; renk: kd.renk; d: "M-5.4 .7C-5.2 -.8 -3.8 -1.8 -1.9 -1.8C.2 -1.8 1.6 -1.2 2.6 -.4L2.8 .7Z" }
+        Item {
+            x: kd.u * 2.9; y: -kd.u * 1.1
+            rotation: c.kunduzHal === "bak" ? -10 + 6 * Math.sin(c.zaman * 1.8) : 2 * Math.sin(c.zaman * 2.2)
+            Sekil { u: kd.u; renk: kd.renk; d: "M-1.9 1.7C-2.2 .2 -1.4 -1.3 .2 -1.4C1.3 -1.4 2.2 -.8 2.8 -.2C3.2 .4 2.9 1.1 2.2 1.4C1 1.8 -.6 1.9 -1.9 1.7Z" }
+            Sekil { u: kd.u; renk: Qt.lighter(kd.renk, 1.35); d: "M2.95 .3C2.9 .9 2.6 1.2 2.2 1.4C1.4 1.65 .4 1.8 -.5 1.8C.4 1.4 .9 .7 1.7 .4C2.2 .2 2.6 .15 2.95 .3Z" }
+            Sekil { u: kd.u; renk: kd.kuyruk; d: "M3.1 -.1A.4 .34 0 1 1 2.3 -.1A.4 .34 0 1 1 3.1 -.1ZM1.5 -.4A.27 .27 0 1 1 .96 -.4A.27 .27 0 1 1 1.5 -.4ZM-.5 -1A.5 .5 0 1 1 -1.5 -1A.5 .5 0 1 1 -.5 -1Z" }
+            Sekil { visible: !c.kunduzDal; u: kd.u; renk: "#e8dcc0"; d: "M2.3 1.2L2.7 1.1L2.65 1.6L2.35 1.6Z" }     // ön dişler
+        }
+        Item {   // ağzındaki dal ve yaprakları
             visible: c.kunduzDal
-            x: kd.u * 4.6; y: -kd.u * 1.6
-            Rectangle { x: -kd.u * 6; width: kd.u * 12; height: Math.max(1, kd.u * 0.7); radius: height / 2; rotation: -8; color: c.carp(Qt.rgba(0.48, 0.38, 0.28, 1), c.kararma * 1.1) }
-            Repeater { model: 3; Rectangle { required property int index; x: -kd.u * 5 + index * kd.u * 3.5; y: -kd.u * 1.6; width: kd.u * 1.8; height: kd.u * 1.2; radius: height / 2
-                                             color: c.carp(Qt.rgba(0.36, 0.50, 0.28, 1), c.kararma * 1.2) } }
+            x: kd.u * 5.3; y: -kd.u * 0.3
+            rotation: -7 + 2 * Math.sin(c.zaman * 2.2)
+            Sekil { u: kd.u; renk: c.carp(Qt.rgba(0.48, 0.38, 0.28, 1), c.kararma * 1.1); cizgi: 0.62; d: "M-5.6 .1C-3 -.3 1 .3 5.4 -.3M-3 -.05L-4.4 -1.5M2.4 0L4 -1.6" }
+            Sekil { u: kd.u; renk: c.carp(Qt.rgba(0.36, 0.50, 0.28, 1), c.kararma * 1.2)
+                    d: "M-4.3 -1.4C-5.4 -1.5 -6 -2.3 -5.9 -3.2C-4.8 -3 -4.2 -2.4 -4.3 -1.4ZM-4 -1.6C-4 -2.6 -3.4 -3.3 -2.5 -3.3C-2.5 -2.3 -3 -1.6 -4 -1.6ZM3.9 -1.5C3.6 -2.5 4 -3.3 4.8 -3.7C5.2 -2.8 4.8 -1.9 3.9 -1.5ZM4.1 -1.4C4.8 -2.1 5.8 -2.2 6.5 -1.6C5.9 -.9 4.9 -.8 4.1 -1.4ZM5.2 -.3C6 -.9 6.9 -.8 7.4 -.1C6.7 .5 5.8 .4 5.2 -.3Z" }
         }
         Repeater {   // V iz
             model: c.kunduzHal === "yuz" ? 2 : 0
@@ -1532,20 +1677,17 @@ Item {
         x: c.dalgicX * c.ww
         y: (c.yM + c.dalgicD) * c.hh
         transform: Scale { xScale: c.dalgicYon }
-        Rectangle { x: -dalgic.u * 5; y: -dalgic.u * 1.6; width: dalgic.u * 9; height: dalgic.u * 2.2; radius: height / 2; color: dalgic.siyah }
-        Repeater {   // sırtındaki beyaz benekler
-            model: 5
-            Rectangle { required property int index; x: -dalgic.u * 3.6 + index * dalgic.u * 1.4; y: -dalgic.u * 1.2; width: Math.max(1, dalgic.u * 0.5); height: width; radius: width / 2; color: dalgic.ak }
-        }
+        // v8.1: suya gömülü uzun gövde, beyaz göğüs, damalı sırt, kalın boyun, hançer gaga
+        Sekil { u: dalgic.u; renk: dalgic.siyah; d: "M-6 -.9C-5 -1.4 -4 -1.9 -2.4 -2C-.4 -2.1 1.6 -1.9 3 -1.6C4.4 -1.4 4.9 -.6 4.6 .5L-4.6 .5C-5.2 .1 -5.7 -.4 -6 -.9Z" }
+        Sekil { u: dalgic.u; renk: dalgic.ak; d: "M3.2 -1.6C4.5 -1.4 4.9 -.6 4.6 .5L-3.8 .5C-2.4 0 -.4 .1 1.4 -.1C2.6 -.3 3.2 -.8 3.2 -1.6Z" }
+        Sekil { u: dalgic.u; renk: dalgic.ak; cizgi: 0.34; d: "M-3.6 -1.3h.4M-2.5 -1.5h.4M-1.4 -1.55h.4M-.3 -1.55h.4M.8 -1.45h.4M-3 -.75h.4M-1.9 -.9h.4M-.8 -.95h.4M.3 -.9h.4M1.4 -.8h.3" }
         Item {
-            x: dalgic.u * 3.2; y: -dalgic.u * 1.4
-            rotation: c.dalgicHal === "ot" ? -40 : 0
+            x: dalgic.u * 3.3; y: -dalgic.u * 1.1
+            rotation: c.dalgicHal === "ot" ? -26 : 0
             Behavior on rotation { NumberAnimation { duration: 500 } }
-            Rectangle { x: -dalgic.u * 0.6; y: -dalgic.u * 3.2; width: dalgic.u * 1.4; height: dalgic.u * 3.4; radius: width / 2; color: dalgic.siyah }   // boyun
-            Rectangle { x: -dalgic.u * 0.8; y: -dalgic.u * 4.4; width: dalgic.u * 2.4; height: dalgic.u * 1.8; radius: height / 2; color: dalgic.siyah }  // baş
-            Rectangle { x: dalgic.u * 1.4; y: -dalgic.u * 3.8; width: dalgic.u * 1.6; height: Math.max(1, dalgic.u * 0.45); color: dalgic.siyah }       // gaga
-            Rectangle { x: -dalgic.u * 0.55; y: -dalgic.u * 2.4; width: dalgic.u * 1.3; height: Math.max(1, dalgic.u * 0.4); color: dalgic.ak }        // boyun halkası
-            Rectangle { x: dalgic.u * 0.5; y: -dalgic.u * 3.9; width: Math.max(1, dalgic.u * 0.45); height: width; radius: width / 2; color: "#a8343c" }   // kızıl göz
+            Sekil { u: dalgic.u; renk: dalgic.siyah; d: "M-1.5 .3C-.9 -.7 -1.1 -1.9 -.9 -2.9C-.9 -4.1 -.1 -4.7 .9 -4.6C1.7 -4.5 2.2 -4.1 2.4 -3.7L4.6 -3.4L2.4 -2.95C2 -2.6 1.5 -2.5 1.1 -2.3C.8 -1.5 1.2 -.6 1.5 .3Z" }
+            Sekil { u: dalgic.u; renk: dalgic.ak; cizgi: 0.24; d: "M-.75 -1.4v.8M-.35 -1.35v.8M.05 -1.35v.8M.45 -1.4v.8" }     // boyun halkası: dikey çizgiler
+            Rectangle { x: dalgic.u * 0.95; y: -dalgic.u * 3.95; width: Math.max(1, dalgic.u * 0.5); height: width; radius: width / 2; color: "#b8323c" }   // kızıl göz
         }
     }
 
@@ -1570,15 +1712,33 @@ Item {
         visible: c.olay === "kazYuz" && index < 2 + c.kazYavru
         opacity: yansima ? 0.30 : 1
         x: (c.kazX - c.kazYon * sira * 0.016) * c.ww
-        y: yansima ? c.yansiY((c.yM + c.kazD) * c.hh) : (c.yM + c.kazD) * c.hh + Math.sin(c.zaman * 1.4 + index) * u * 0.2
+        y: (c.yM + c.kazD) * c.hh + (yansima ? u * 0.5 : Math.sin(c.zaman * 1.4 + index) * u * 0.2)      // v8.1: yansıması kendi altında (v8'de kıyıda, üstündeydi)
         transform: Scale { xScale: c.kazYon; yScale: yk.yansima ? -0.8 : 1 }
         readonly property color govde: yavru ? c.carp(Qt.rgba(0.80, 0.72, 0.40, 1), c.kararma * 1.1) : c.carp(Qt.rgba(0.48, 0.44, 0.38, 1), c.kararma * 1.1)
         readonly property color siyah: c.carp(Qt.rgba(0.10, 0.10, 0.11, 1), c.parlak)
-        Rectangle { x: -yk.u * 4; y: -yk.u * 2.2; width: yk.u * 7.5; height: yk.u * 2.6; radius: height / 2; color: yk.govde }
-        Rectangle { x: yk.u * 2.4; y: -yk.u * (yk.yavru ? 3.6 : 6.4); width: yk.u * 1.3; height: yk.u * (yk.yavru ? 2.2 : 4.6); radius: width / 2; color: yk.yavru ? yk.govde : yk.siyah }
-        Rectangle { x: yk.u * 2.2; y: -yk.u * (yk.yavru ? 4.6 : 7.4); width: yk.u * 2.4; height: yk.u * 1.6; radius: height / 2; color: yk.yavru ? yk.govde : yk.siyah }
-        Rectangle { visible: !yk.yavru; x: yk.u * 2.6; y: -yk.u * 6.9; width: yk.u * 1.2; height: yk.u * 0.7; radius: height / 2; color: c.carp(Qt.rgba(0.88, 0.88, 0.86, 1), c.kararma) }   // beyaz yanak
-        Rectangle { x: yk.u * 4.4; y: -yk.u * (yk.yavru ? 4.1 : 6.9); width: yk.u * 1.1; height: Math.max(1, yk.u * 0.5); color: yk.siyah }
+        readonly property color ak: c.carp(Qt.rgba(0.90, 0.90, 0.88, 1), c.kararma)
+        // v8.1: kalkık kuyruk, kanat telekleri, S boyun, beyaz çene bandı; yavrular ponpon gibi
+        Item {
+            visible: !yk.yavru
+            Sekil { u: yk.u; renk: yk.ak; d: "M-3.4 .3C-4.2 -.2 -4.8 -.9 -5 -1.7L-3 -1.4L-1 .4Z" }
+            Sekil { u: yk.u; renk: yk.siyah; d: "M-5.4 -2.2L-3.2 -2L-3.4 -1.2C-4.2 -1.3 -4.9 -1.6 -5.4 -2.2Z" }
+            Sekil { u: yk.u; renk: yk.govde; d: "M-4 -1.6C-3 -2.6 -1.2 -3 .6 -2.9C2.6 -2.9 4.2 -2.4 4.3 -1.1C4.4 -.4 4.1 .2 3.6 .5L-2.4 .5C-3.2 0 -3.8 -.8 -4 -1.6Z" }
+            Sekil { u: yk.u; renk: Qt.lighter(yk.govde, 1.35); d: "M3.2 -2.6C4 -2.3 4.3 -1.7 4.3 -1.1C4.4 -.4 4.1 .2 3.6 .5L1.6 .5C2.8 -.4 3.2 -1.4 3.2 -2.6Z" }
+            Sekil { u: yk.u; renk: Qt.darker(yk.govde, 1.3); d: "M2 -2C1.6 -.9 .2 -.3 -1.6 -.5C-3 -.7 -4.2 -1.3 -5 -2C-3.4 -2.6 -1.4 -2.9 .4 -2.8C1.4 -2.7 2 -2.5 2 -2Z" }
+            Sekil { u: yk.u; renk: Qt.lighter(yk.govde, 1.25); cizgi: 0.2; d: "M1 -1.5C-.4 -1 -2 -1.1 -3.4 -1.6M1.4 -2C0 -1.6 -1.6 -1.7 -3 -2.1" }
+            Item {
+                x: yk.u * 3.2; y: -yk.u * 1.7
+                rotation: 3 * Math.sin(c.zaman * 1.1 + yk.index * 2)
+                Sekil { u: yk.u; renk: yk.siyah; d: "M-1.1 .6C-.2 -.6 -.7 -2 -.5 -3.4C-.4 -4.6 -.2 -5.6 1 -5.8C1.9 -5.9 2.5 -5.4 2.7 -4.9L4 -4.4C3.6 -4.1 3 -4.05 2.5 -4.1C1.9 -3.9 1.2 -3.8 .9 -3.2C.7 -2 1.3 -.9 1.1 .4C.5 1 -.6 1 -1.1 .6Z" }
+                Sekil { u: yk.u; renk: yk.ak; d: "M.5 -5C1.1 -5.1 1.4 -4.6 1.3 -4C.9 -3.5 .4 -3.3 -.1 -3.4C.2 -3.9 .1 -4.6 .5 -5Z" }
+            }
+        }
+        Item {
+            visible: yk.yavru
+            Sekil { u: yk.u; renk: yk.govde; d: "M-4.2 -1.8C-3.4 -2.4 -2.4 -3.2 -.6 -3.2C.8 -3.2 1.6 -3 2 -3.4C1.4 -4.8 2.2 -6.4 3.8 -6.4C5.2 -6.4 6 -5.3 5.7 -4.1C5.4 -3.2 4.6 -2.7 4.2 -2C4.2 -.8 3.6 .2 2.8 .5L-2.2 .5C-3.4 .1 -4 -.8 -4.2 -1.8Z" }
+            Sekil { u: yk.u; renk: Qt.darker(yk.govde, 1.35); d: "M1 -1.9C.4 -1 -1 -.7 -2.4 -1C-3.2 -1.2 -3.8 -1.5 -4.2 -1.8C-3 -2.4 -.2 -3 1 -1.9ZM2.4 -5.5C2.8 -6.2 3.6 -6.5 4.4 -6.3C4.1 -5.7 3.2 -5.2 2.4 -5.5Z" }
+            Sekil { u: yk.u; renk: yk.siyah; d: "M5.6 -5L7.2 -4.5L5.7 -4.1ZM4.9 -5.2A.35 .35 0 1 1 4.2 -5.2A.35 .35 0 1 1 4.9 -5.2Z" }
+        }
         Repeater {   // arkalarındaki ince iz
             model: yk.yansima ? 0 : 2
             Rectangle { required property int index; y: yk.u * 0.2; x: -yk.u * 10; width: yk.u * 10; height: Math.max(1, yk.u * 0.3); transformOrigin: Item.Right; rotation: index === 0 ? -5 : 5

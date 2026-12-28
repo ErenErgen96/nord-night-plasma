@@ -984,6 +984,7 @@ WallpaperItem {
             // v6: kar motoru ekranın sağ kenarının dışına kadar sürer (kulübeye göre, ekran yüksekliği biriminde)
             sagKenar: root.height > 0 ? root.width * (1 - root.cabX) / root.height + 0.07 : 1.5
             arkaYer: hayatArkaKatman
+            ucusYeri: baykusUcusYeri
             ninni: bosta.bosta60
             // v8
             mev: root.mevAd
@@ -999,6 +1000,8 @@ WallpaperItem {
     }
     // v7: ayı kulübenin önündeki buz deliğine inince adamın önüne geçer
     Item { id: ayiOnYeri; anchors.fill: parent }
+    // v8.1: baykuş uçarken kulübe katmanının kenarında kesilmesin diye onun dışında, buraya çizilir
+    Item { id: baykusUcusYeri; x: hayatKatman.x + hayat.sol * root.height; y: hayatKatman.y + hayat.ust * root.height }
 
     // 5) pencere ışığı (titreyen hale; bir kez çizilir, yalnızca saydamlığı değişir)
     Canvas {
