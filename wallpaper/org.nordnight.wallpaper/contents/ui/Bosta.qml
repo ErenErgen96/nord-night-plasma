@@ -56,7 +56,7 @@ Item {
         running: bo.calis
         repeat: true
         triggeredOnStart: true
-        onTriggered: ds.connectSource(bo.komut + " #B" + (++bo.n))
+        onTriggered: ds.connectSource(bo.komut + " #B" + (bo.n = bo.n % 20 + 1))
     }
     onCalisChanged: if (calis) dokunuldu()      // masaüstü yeniden görününce: biri bir şeyle uğraşıyordu
 }

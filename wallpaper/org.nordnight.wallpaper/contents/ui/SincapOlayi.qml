@@ -102,7 +102,7 @@ Item {
             so.dockCoz(String(data["stdout"] || ""));
         }
     }
-    function dockOku() { okuyucu.connectSource(okuKomut + " #S" + (++okuN)); }
+    function dockOku() { okuyucu.connectSource(okuKomut + " #S" + (okuN = okuN % 20 + 1)); }
     function dockCoz(out) {
         var i = out.indexOf("\n");
         if (i < 0) { dockVar = false; parcalar = []; return; }

@@ -42,7 +42,7 @@ Island {
     // ---------- komutlar ----------
     property int n: 0
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-    function exec(tag, cmd) { src.connectSource(cmd + " #" + tag + (++net.n)); }
+    function exec(tag, cmd) { src.connectSource(cmd + " #" + tag + (net.n = net.n % 20 + 1)); }
 
     function opened() {
         shown = true;

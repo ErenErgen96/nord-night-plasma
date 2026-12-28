@@ -29,7 +29,7 @@ Item {
 
     property int n: 0
     function refresh() {
-        src.connectSource(Dil.env(be.ing) + "sh " + q(be.script) + " #" + (++be.n));
+        src.connectSource(Dil.env(be.ing) + "sh " + q(be.script) + " #" + (be.n = be.n % 20 + 1));
     }
     // menü her açıldığında çağrılır; bir dakikadan eskiyse listeyi tazeler
     function refreshIfOld() {
@@ -41,7 +41,7 @@ Item {
         if (!app || !app.path)
             return;
         var id = String(app.key).replace(/\.desktop$/, "");
-        src.connectSource("kioclient exec " + q(app.path) + " || gtk-launch " + q(id) + " #L" + (++be.n));
+        src.connectSource("kioclient exec " + q(app.path) + " || gtk-launch " + q(id) + " #L" + (be.n = be.n % 20 + 1));
     }
 
     P5Support.DataSource {

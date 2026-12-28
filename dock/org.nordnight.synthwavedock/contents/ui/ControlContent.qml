@@ -78,7 +78,7 @@ Island {
     readonly property string script: Qt.resolvedUrl("../code/kontrol.sh").toString().replace(/^file:\/\//, "")
     property int n: 0
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-    function exec(tag, cmd) { src.connectSource(cmd + " #" + tag + (++cc.n)); }
+    function exec(tag, cmd) { src.connectSource(cmd + " #" + tag + (cc.n = cc.n % 20 + 1)); }
     function helper(tag, args) { exec(tag, Dil.env(cc.ing) + "bash " + q(cc.script) + " " + args); }
 
     // ---------- durum ----------

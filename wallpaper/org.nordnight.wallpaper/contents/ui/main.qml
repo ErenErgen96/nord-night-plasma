@@ -652,7 +652,7 @@ WallpaperItem {
     Timer {
         interval: 600000; repeat: true; triggeredOnStart: true
         running: root.live && root.hayatAcik
-        onTriggered: paketOkuyucu.connectSource("f=\"$HOME/.cache/synthwave-dock/guncelleme.txt\"; [ -f \"$f\" ] && echo \"N:$(grep -c -E '^(R|A)\\|' \"$f\")\" #P" + (++root.paketN))
+        onTriggered: paketOkuyucu.connectSource("f=\"$HOME/.cache/synthwave-dock/guncelleme.txt\"; [ -f \"$f\" ] && echo \"N:$(grep -c -E '^(R|A)\\|' \"$f\")\" #P" + (root.paketN = root.paketN % 20 + 1))
     }
     function paketKarar(n) {
         guncellemeSay = n;

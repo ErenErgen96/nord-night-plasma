@@ -51,7 +51,7 @@ Item {
             return;
         busy = true;
         busySince = Date.now();
-        src.connectSource("sh " + L.shellQuote(script) + " #P" + (++n));
+        src.connectSource("sh " + L.shellQuote(script) + " #P" + (n = n % 20 + 1));
     }
 
     function handle(stdout) {
@@ -99,7 +99,7 @@ Item {
             return;
         src.connectSource("busctl --user --timeout=2 call -- " + name
                           + " /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player " + method
-                          + (args ? " " + args : "") + " #C" + (++n));
+                          + (args ? " " + args : "") + " #C" + (n = n % 20 + 1));
         soon.restart();
     }
     function playPause() { if (cur) call(cur.controlName, "PlayPause"); }

@@ -223,7 +223,7 @@ PlasmoidItem {
     }
 
     function run(cmd) {
-        runner.connectSource(cmd + " #" + (++runner.n));
+        runner.connectSource(cmd + " #" + (runner.n = runner.n % 20 + 1));
     }
 
     // ---------- ekran görüntüsü (v18) ----------
@@ -269,7 +269,7 @@ PlasmoidItem {
             root.shotState = "busy";
             shotGuard.restart();
         }
-        shotSource.connectSource(Dil.env(root.ing) + "bash '" + root.shotScript.replace(/'/g, "'\\''") + "' " + mode + " #" + (++shotSource.n));
+        shotSource.connectSource(Dil.env(root.ing) + "bash '" + root.shotScript.replace(/'/g, "'\\''") + "' " + mode + " #" + (shotSource.n = shotSource.n % 20 + 1));
     }
 
     // ---------- Kroko'nun uygulama menüsü ----------

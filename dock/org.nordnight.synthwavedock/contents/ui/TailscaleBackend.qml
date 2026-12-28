@@ -116,7 +116,7 @@ Item {
     readonly property string script: Qt.resolvedUrl("../code/vpn.sh").toString().replace(/^file:\/\//, "")
     property int n: 0
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
-    function helper(tag, args) { src.connectSource(Dil.env(ts.ing) + "bash " + q(script) + " " + args + " #" + tag + (++ts.n)); }
+    function helper(tag, args) { src.connectSource(Dil.env(ts.ing) + "bash " + q(script) + " " + args + " #" + tag + (ts.n = ts.n % 20 + 1)); }
 
     function refresh() { if (ts.active) helper("durum", "durum"); }
     function loadList(force) {

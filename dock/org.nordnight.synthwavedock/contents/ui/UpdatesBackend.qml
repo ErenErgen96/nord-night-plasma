@@ -25,7 +25,7 @@ Item {
     readonly property string script: Qt.resolvedUrl("../code/guncelleme.sh").toString().replace(/^file:\/\//, "")
     function q(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
     property int n: 0
-    function exec(tag, args) { src.connectSource(Dil.env(ing) + "bash " + q(script) + " " + args + " #" + tag + (++n)); }
+    function exec(tag, args) { src.connectSource(Dil.env(ing) + "bash " + q(script) + " " + args + " #" + tag + (n = n % 20 + 1)); }
 
     function check() {
         if (checking || updating) return;

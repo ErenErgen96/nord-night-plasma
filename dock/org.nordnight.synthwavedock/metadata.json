@@ -11,7 +11,7 @@
         "Id": "org.nordnight.synthwavedock",
         "License": "MIT",
         "Name": "Synthwave Dock",
-        "Version": "23",
+        "Version": "24",
         "Description[tr]": "Neon adacıklı synthwave dock: uygulamalar, şu an çalan, müziğe zıplayan ekolayzer, tek tıkla VPN düğmesi (Tailscale exit node), retro saat ve dans eden Kroko; Cam, Mono ve Pastel temaları; ekran görüntüsü düğmesi; kontrol panelinde pano geçmişi ve bekleyen güncellemeler; Türkçe ve İngilizce",
         "Website": "https://github.com/ErenErgen96/nord-night-plasma"
     },
