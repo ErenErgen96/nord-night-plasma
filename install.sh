@@ -4,7 +4,7 @@
 #   ./install.sh                  wallpaper + dock
 #   ./install.sh --set            ...and make Nord Night your wallpaper right away
 #   ./install.sh --extras         ...and the optional hud-stats / hud-audio helpers
-#   ./install.sh --lockscreen     ...and the lock screen (new, see the note in README.md)
+#   ./install.sh --lockscreen     ...and the lock screen (see README.md)
 #   ./install.sh --wallpaper      wallpaper only
 #   ./install.sh --dock           dock only
 set -euo pipefail

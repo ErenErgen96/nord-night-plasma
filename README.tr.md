@@ -48,8 +48,8 @@ Duvar kağıdı ayarlarında **Konum**'a şehrini yazıp **Bul**'a bas. Boş bı
 Duvar kağıdıyla başlar, gölün üstünden uçup pencereden içeri girer. Adam ateşi yakar, sonra okur, uyuklar,
 gitar çalar, çorbasını karıştırır, televizyon izler; arada kedi bardağı iter, ayı camdan bakar.
 
-**Gerçek bir Plasma masaüstünde henüz denenmedi**, o yüzden varsayılan kurulumda yok. `lockscreen/install.sh`
-ile kur, ekranı kilitlemeden önce pencerede dene: `/usr/lib/kscreenlocker_greet --testing` (Arch'taki yolu).
+Varsayılan kurulumda yok. `lockscreen/install.sh` ile kur, ekranı kilitlemeden önce pencerede dene:
+`/usr/lib/kscreenlocker_greet --testing` (Arch'taki yolu).
 
 Takılırsa: Ctrl+Alt+F3, giriş yap, `~/.local/share/nord-night-lockscreen/uninstall.sh`, sonra
 `loginctl unlock-sessions`, Ctrl+Alt+F1 ya da F2 ile geri dön. Ayrıntısı: [lockscreen/README.md](lockscreen/README.md).

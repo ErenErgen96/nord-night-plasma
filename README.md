@@ -11,7 +11,7 @@ A living wallpaper, a matching neon dock and a lock screen for KDE Plasma 6.
   music-reactive equalizer, a one-click VPN button (Tailscale exit nodes), a retro clock, a control
   panel and Kroko, a crocodile that dances to your music. Four themes: Synthwave, Glass, Mono, Pastel.
 - **Lock screen** (`lockscreen/`): the inside of the cabin. The camera flies in through the window, the man
-  lights the fire, and the evening goes on while you're away. New, see [the note](#lock-screen-inside-the-cabin).
+  lights the fire, and the evening goes on while you're away. See [below](#lock-screen-inside-the-cabin).
 
 Each works on its own; together the squirrel can run across the dock.
 
@@ -107,8 +107,8 @@ city of your system time zone is used.
 |---|---|
 | ![Playing the guitar at noon](screenshots/lockscreen-day.jpg) | ![The three TV channels](screenshots/lockscreen-tv-channels.jpg) |
 
-**Not tested on a real Plasma desktop yet.** The scene was run and checked outside Plasma, so it isn't part
-of the default install. Add it with `lockscreen/install.sh`, and try it in a window before you lock:
+It isn't part of the default install. Add it with `lockscreen/install.sh`, and try it in a window before you
+lock:
 
 ```sh
 /usr/lib/kscreenlocker_greet --testing    # Arch path; the installer prints yours if it finds it

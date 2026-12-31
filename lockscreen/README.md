@@ -8,10 +8,6 @@ lights the fire. After that the evening just goes on: he reads, naps, plays the 
 watches TV, and now and then something happens. By day he opens the curtains instead. The scene never
 touches Plasma's password box; you can start typing at any moment.
 
-> **Not tested on a real Plasma desktop yet.** The scene was run and checked frame by frame outside
-> Plasma, and the scripts were run against stand-ins for the KDE tools. Try it in a window first (below),
-> and keep the way back in mind.
-
 ## Install
 
 ```sh
