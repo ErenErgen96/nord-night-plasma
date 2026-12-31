@@ -1,6 +1,6 @@
 # Nord Gece (Nord Night) for KDE Plasma
 
-KDE Plasma 6 için canlı bir duvar kağıdı ve ona uyan neon bir dock.
+KDE Plasma 6 için canlı bir duvar kağıdı, ona uyan neon bir dock ve bir kilit ekranı.
 
 ![Kış gecesi](screenshots/wallpaper-winter-night.jpg)
 
@@ -9,10 +9,12 @@ KDE Plasma 6 için canlı bir duvar kağıdı ve ona uyan neon bir dock.
 - **Synthwave Dock** (`dock/`): yüzen neon adacıklı panel widget'ı: uygulamalar, müziğe zıplayan
   ekolayzerli şu an çalan, tek tıkla VPN düğmesi (Tailscale exit node), retro saat, kontrol paneli ve
   müziğe dans eden timsah Kroko. Dört tema: Synthwave, Cam, Mono, Pastel.
+- **Kilit ekranı** (`lockscreen/`): kulübenin içi. Kamera pencereden içeri uçar, adam ateşi yakar, akşam sürer
+  gider. Yazıları yalnızca İngilizce. Aşağıdaki [nota](#kilit-ekranı) bak.
 
-İkisi de Türkçe ve İngilizce; varsayılan olarak sistemin dilini izler, ayarlardaki **Dil** ile değişir.
+Duvar kağıdı ve dock Türkçe ve İngilizce; varsayılan olarak sistemin dilini izler, ayarlardaki **Dil** ile değişir.
 
-İkisi ayrı ayrı da çalışır; birlikte kurulunca sincap dock'un üstünde de koşar.
+Hepsi ayrı ayrı da çalışır; duvar kağıdı ve dock birlikte kurulunca sincap dock'un üstünde de koşar.
 
 ## Kurulum
 
@@ -28,8 +30,9 @@ git clone https://github.com/ErenErgen96/nord-night-plasma && cd nord-night-plas
 |---|---|
 | `./install.sh` | duvar kağıdı ve dock'u kurar |
 | `./install.sh --extras` | isteğe bağlı `hud-stats` ve `hud-audio` yardımcılarını da kurar |
+| `./install.sh --lockscreen` | kilit ekranını da kurar ve seçer ([önce şunu oku](#kilit-ekranı)) |
 | `./install.sh --wallpaper` / `--dock` | yalnızca birini kurar |
-| `./uninstall.sh` | hepsini kaldırır (önceki duvar kağıdına döner) |
+| `./uninstall.sh` | hepsini kaldırır (önceki duvar kağıdına ve kilit ekranına döner) |
 
 Dock'u eklemek için: panele sağ tık > **Widget ekle** > **Synthwave Dock**.
 `dock/setup-panel.sh` o paneli yüzen, ortalı ve içeriğe sığan hale getirir.
@@ -37,6 +40,19 @@ Dock'u eklemek için: panele sağ tık > **Widget ekle** > **Synthwave Dock**.
 Güncellemek için: `git pull && ./install.sh`.
 
 Duvar kağıdı ayarlarında **Konum**'a şehrini yazıp **Bul**'a bas. Boş bırakırsan sistem saat diliminin şehri kullanılır.
+
+## Kilit ekranı
+
+![Adam ve kedisi ateşin başında televizyon izliyor](screenshots/lockscreen-night.jpg)
+
+Duvar kağıdıyla başlar, gölün üstünden uçup pencereden içeri girer. Adam ateşi yakar, sonra okur, uyuklar,
+gitar çalar, çorbasını karıştırır, televizyon izler; arada kedi bardağı iter, ayı camdan bakar.
+
+**Gerçek bir Plasma masaüstünde henüz denenmedi**, o yüzden varsayılan kurulumda yok. `lockscreen/install.sh`
+ile kur, ekranı kilitlemeden önce pencerede dene: `/usr/lib/kscreenlocker_greet --testing` (Arch'taki yolu).
+
+Takılırsa: Ctrl+Alt+F3, giriş yap, `~/.local/share/nord-night-lockscreen/uninstall.sh`, sonra
+`loginctl unlock-sessions`, Ctrl+Alt+F1 ya da F2 ile geri dön. Ayrıntısı: [lockscreen/README.md](lockscreen/README.md).
 
 ## İsteğe bağlı parçalar
 

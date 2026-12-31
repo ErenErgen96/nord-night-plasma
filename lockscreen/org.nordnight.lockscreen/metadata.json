@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Nord Night contributors"
+            }
+        ],
+        "Description": "Lock screen: flies from the Nord Night wallpaper into the watchman's cabin, where he lights the fire",
+        "Icon": "system-lock-screen",
+        "Id": "org.nordnight.lockscreen",
+        "License": "MIT",
+        "Name": "Nord Night Cabin (lock screen)",
+        "Version": "2.0",
+        "Website": "https://github.com/ErenErgen96/nord-night-plasma"
+    },
+    "KPackageStructure": "Plasma/Wallpaper",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
